@@ -1,0 +1,82 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f172a;
+  color: white;
+}
+
+.app {
+  min-height: 100vh;
+  padding: 60px 20px;
+  text-align: center;
+  background:
+    radial-gradient(circle at top, #1e3a5f 0%, #0f172a 45%);
+}
+
+h1 {
+  margin: 0;
+  font-size: 3rem;
+}
+
+.subtitle {
+  margin: 12px 0 40px;
+  color: #94a3b8;
+  font-size: 1.15rem;
+}
+
+.editor-container {
+  max-width: 850px;
+  margin: auto;
+  text-align: left;
+  background: #111827;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.editor-header {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: #1e293b;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.status {
+  color: #22c55e;
+}
+
+textarea {
+  width: 100%;
+  min-height: 350px;
+  padding: 20px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  background: #111827;
+  color: #e2e8f0;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.diagnose-btn {
+  margin-top: 30px;
+  padding: 14px 35px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.diagnose-btn:hover {
+  background: #1d4ed8;
+}
