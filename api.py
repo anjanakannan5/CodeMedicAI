@@ -1,114 +1,133 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import database.database as database
+
+import os
+
 import agents.execution_agent as execution_agent
 import agents.analysis_agent as analysis_agent
 import agents.root_cause_agent as root_cause_agent
 import agents.repair_loop_agent as repair_loop_agent
+
+import database.database as database
 import llm_client
-import os
+
 
 app = Flask(__name__)
+
 CORS(app)
 
-database.create_database()
 
 USER_FILE = "sandbox/user_code.py"
 REPAIRED_FILE = "sandbox/repaired_user_code.py"
 MAX_ATTEMPTS = 2
 
 
-@app.route("/api/repair", methods=["POST"])
-def repair_code():
-    try:
-        data = request.get_json()
-        user_code = data.get("code", "")
+database.create_database()
 
-        if not user_code.strip():
-            return jsonify({
-                "success": False,
-                "message": "Please enter Python code."
-            }), 400
 
-        # Save code received from React
-        with open(USER_FILE, "w", encoding="utf-8") as file:
-            file.write(user_code)
+@app.route("/diagnose", methods=["POST"])
+def diagnose():
 
-        # Run Execution Agent
-        execution_report = execution_agent.execute_code(USER_FILE)
+    data = request.get_json()
 
-        # Analyze result
-        analysis = analysis_agent.analyze_code(
-            execution_report,
-            USER_FILE
-        )
+    if not data or "code" not in data:
+        return jsonify({
+            "status": "error",
+            "message": "No code was provided"
+        }), 400
 
-        # If code executed successfully
-        if analysis["status"] == "success":
-            return jsonify({
-                "success": True,
-                "status": "success",
-                "message": "Program executed successfully. No repair required.",
-                "output": analysis.get("output", ""),
-                "error": None,
-                "root_cause": None,
-                "repaired_code": user_code
-            })
 
-        # Save error
-        database.save_error(analysis)
+    code = data["code"]
 
-        # Root Cause Agent
-        try:
-            prompt = root_cause_agent.create_prompt(analysis)
 
-            root_cause = llm_client.ask_llm(prompt)
+    # Save React code input into the sandbox
+    with open(USER_FILE, "w", encoding="utf-8") as file:
+        file.write(code)
 
-            analysis["root_cause_analysis"] = root_cause
 
-        except Exception as e:
-            root_cause = f"Could not generate AI explanation: {str(e)}"
-            analysis["root_cause_analysis"] = root_cause
+    # Step 1: Execute code
+    execution_report = execution_agent.execute_code(USER_FILE)
 
-        # Repair Agent
-        success = repair_loop_agent.repair_program(
-            analysis,
-            REPAIRED_FILE,
-            MAX_ATTEMPTS
-        )
 
-        # Read repaired code if created
-        repaired_code = ""
+    # Step 2: Analyze result
+    analysis = analysis_agent.analyze_code(
+        execution_report,
+        USER_FILE
+    )
 
-        if os.path.exists(REPAIRED_FILE):
-            with open(REPAIRED_FILE, "r", encoding="utf-8") as file:
-                repaired_code = file.read()
+
+    # If successful
+    if analysis["status"] == "success":
 
         return jsonify({
-            "success": success,
-            "status": "repaired" if success else "failed",
-            "message": (
-                "Code successfully repaired and validated."
-                if success
-                else "Automatic repair failed."
-            ),
-            "output": "",
-            "error": {
-                "exception": analysis.get("exception_type"),
-                "message": analysis.get("error_message"),
-                "line": analysis.get("line_number")
-            },
-            "root_cause": root_cause,
-            "repaired_code": repaired_code
+            "status": "success",
+            "message": "Program executed successfully",
+            "output": analysis.get("output", "")
         })
 
+
+    # Step 3: Save error
+    database.save_error(analysis)
+
+
+    # Step 4: Root cause analysis using LLM
+    root_cause = ""
+
+    try:
+
+        prompt = root_cause_agent.create_prompt(analysis)
+
+        root_cause = llm_client.ask_llm(prompt)
+
     except Exception as e:
-        return jsonify({
-            "success": False,
-            "status": "error",
-            "message": str(e)
-        }), 500
+
+        root_cause = f"LLM analysis failed: {str(e)}"
+
+
+    # Step 5: Repair
+    success = repair_loop_agent.repair_program(
+        analysis,
+        REPAIRED_FILE,
+        MAX_ATTEMPTS
+    )
+
+
+    # Read repaired code
+    repaired_code = ""
+
+    if success and os.path.exists(REPAIRED_FILE):
+
+        with open(REPAIRED_FILE, "r", encoding="utf-8") as file:
+            repaired_code = file.read()
+
+
+    return jsonify({
+
+        "status": analysis.get("status"),
+
+        "error_type": analysis.get(
+            "exception_type",
+            analysis.get("error_type", "")
+        ),
+
+        "error_message": analysis.get(
+            "error_message",
+            ""
+        ),
+
+        "root_cause": root_cause,
+
+        "repaired": success,
+
+        "repaired_code": repaired_code
+
+    })
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=False,
+        use_reloader=False
+    )
