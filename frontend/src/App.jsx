@@ -1,130 +1,251 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Editor from "@monaco-editor/react";
+import { ChevronDown, ChevronUp, FlaskConical, Lock, MessageSquarePlus } from "lucide-react";
+
+import { fetchHealth, fetchSamples, streamDiagnosis } from "./api";
+import Header from "./components/Header";
+import HistoryView from "./components/HistoryView";
+import PipelineStepper from "./components/PipelineStepper";
+import PrivacyBar from "./components/PrivacyBar";
+import ResultsPanel from "./components/ResultsPanel";
+import SecurityView from "./components/SecurityView";
 import "./App.css";
 
-function App() {
-  const [code, setCode] = useState(`def calculate_average(numbers):
+const DEFAULT_CODE = `def calculate_average(numbers):
     total = sum(numbers)
     count = len(numbers)
     return total / count
 
 data = []
-
 result = calculate_average(data)
+print("The average is:", result)`;
 
-print("The average is:", result)`);
+export default function App() {
+  const [activeTab, setActiveTab] = useState("debugger");
+  const [health, setHealth] = useState(null);
+  const [backendOnline, setBackendOnline] = useState(false);
+  const [samples, setSamples] = useState([]);
+  const [selectedSample, setSelectedSample] = useState("");
+
+  const [code, setCode] = useState(DEFAULT_CODE);
+  const [testCode, setTestCode] = useState(
+    "assert calculate_average([10, 20, 30]) == 20\nassert calculate_average([]) == 0"
+  );
+  const [userHint, setUserHint] = useState("Return 0 when the list is empty.");
+  const [showAdvanced, setShowAdvanced] = useState(true);
+
+  const [confidentialMode, setConfidentialMode] = useState(true);
+  const [redactSecrets, setRedactSecrets] = useState(true);
+  const [maxAttempts, setMaxAttempts] = useState(3);
 
   const [loading, setLoading] = useState(false);
+  const [stageMap, setStageMap] = useState({});
   const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    fetchHealth()
+      .then((h) => {
+        setHealth(h);
+        setBackendOnline(true);
+      })
+      .catch(() => setBackendOnline(false));
+
+    fetchSamples()
+      .then((res) => setSamples(res.samples || []))
+      .catch(() => {});
+  }, []);
+
+  const handleSelectSample = (sampleId) => {
+    setSelectedSample(sampleId);
+    const found = samples.find((s) => s.id === sampleId);
+    if (!found) return;
+    setCode(found.code || "");
+    setTestCode(found.test_code || "");
+    setUserHint(found.hint || "");
+    if (found.test_code || found.hint) setShowAdvanced(true);
+    setResult(null);
+    setStageMap({});
+  };
 
   const handleDiagnose = async () => {
     setLoading(true);
     setResult(null);
+    setStageMap({});
 
     try {
-      const response = await fetch("http://127.0.0.1:5000/diagnose", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const { result: finalRes } = await streamDiagnosis(
+        {
+          code,
+          test_code: testCode,
+          user_hint: userHint,
+          confidential_mode: confidentialMode,
+          redact_secrets: redactSecrets,
+          max_attempts: maxAttempts,
         },
-        body: JSON.stringify({
-          code: code,
-        }),
-      });
-
-      const data = await response.json();
-
-      setResult(data);
-    } catch (error) {
-      console.error(error);
-
+        (ev) => {
+          if (ev.stage && ev.stage !== "complete") {
+            setStageMap((prev) => ({
+              ...prev,
+              [ev.stage]: { status: ev.status, message: ev.message },
+            }));
+          }
+        }
+      );
+      setResult(finalRes);
+      setBackendOnline(true);
+    } catch (err) {
       setResult({
         status: "error",
-        message: "Unable to connect to CodeMedic AI backend.",
+        message: err.message || "Unable to connect to CodeMedicAI backend.",
       });
+    } finally {
+      setLoading(false);
     }
+  };
 
-    setLoading(false);
+  const handleReset = () => {
+    setResult(null);
+    setStageMap({});
+  };
+
+  const handleApplyFix = (repaired) => {
+    setCode(repaired);
+  };
+
+  const handleLoadFromHistory = (savedCode) => {
+    if (savedCode) {
+      setCode(savedCode);
+      setActiveTab("debugger");
+      setResult(null);
+      setStageMap({});
+    }
   };
 
   return (
-    <div className="app">
-      <h1>CodeMedic AI</h1>
+    <div className="app-shell">
+      <Header
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        health={health}
+        backendOnline={backendOnline}
+      />
 
-      <p className="subtitle">
-        Autonomous AI-Powered Code Repair & Validation System
-      </p>
+      {activeTab === "debugger" && (
+        <main className="workspace">
+          <PrivacyBar
+            confidentialMode={confidentialMode}
+            setConfidentialMode={setConfidentialMode}
+            redactSecrets={redactSecrets}
+            setRedactSecrets={setRedactSecrets}
+            maxAttempts={maxAttempts}
+            setMaxAttempts={setMaxAttempts}
+            samples={samples}
+            selectedSample={selectedSample}
+            onSelectSample={handleSelectSample}
+            onRun={handleDiagnose}
+            onReset={handleReset}
+            loading={loading}
+          />
 
-      <div className="editor-container">
-        <div className="editor-header">
-          <span>Python Code</span>
+          <div className="split-grid">
+            <section className="editor-pane">
+              <div className="pane-header">
+                <div className="pane-title">
+                  <span className="lang-dot" />
+                  <span>snippet.py</span>
+                </div>
+                <div className="pane-badges">
+                  {confidentialMode && (
+                    <span className="micro-badge badge-emerald">
+                      <Lock size={11} /> Zero-Retention
+                    </span>
+                  )}
+                  <span className="micro-badge">
+                    {code.split("\n").length} lines
+                  </span>
+                </div>
+              </div>
 
-          <span className="status">
-            {loading ? "Analyzing..." : "Ready"}
-          </span>
-        </div>
+              <div className="monaco-wrap">
+                <Editor
+                  height="380px"
+                  defaultLanguage="python"
+                  theme="vs-dark"
+                  value={code}
+                  onChange={(val) => setCode(val ?? "")}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 13.5,
+                    lineNumbers: "on",
+                    scrollBeyondLastLine: false,
+                    automaticLayout: true,
+                    padding: { top: 12, bottom: 12 },
+                  }}
+                />
+              </div>
 
-        <textarea
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Paste your Python code here..."
-          spellCheck="false"
-        />
-      </div>
+              <div className="advanced-drawer">
+                <button
+                  type="button"
+                  className="drawer-toggle"
+                  onClick={() => setShowAdvanced(!showAdvanced)}
+                >
+                  <span>
+                    <FlaskConical size={14} /> Validation Tests &amp; Repair Guidance (Optional)
+                  </span>
+                  {showAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
 
-      <button
-        className="diagnose-btn"
-        onClick={handleDiagnose}
-        disabled={loading}
-      >
-        {loading ? "Analyzing..." : "Diagnose & Repair"}
-      </button>
+                {showAdvanced && (
+                  <div className="drawer-body">
+                    <div className="field-group">
+                      <label htmlFor="hint-input">
+                        <MessageSquarePlus size={13} /> Repair Constraint / Hint
+                      </label>
+                      <input
+                        id="hint-input"
+                        type="text"
+                        value={userHint}
+                        onChange={(e) => setUserHint(e.target.value)}
+                        placeholder="e.g., Return 0 on empty input, or raise ValueError..."
+                      />
+                    </div>
 
-      {result && (
-        <div className="result-container">
-          <h2>Analysis Result</h2>
+                    <div className="field-group">
+                      <label htmlFor="test-code-area">
+                        <FlaskConical size={13} /> Python Assertions (Must Pass After Repair)
+                      </label>
+                      <textarea
+                        id="test-code-area"
+                        rows={3}
+                        value={testCode}
+                        onChange={(e) => setTestCode(e.target.value)}
+                        placeholder="assert my_func(10) == 20"
+                        spellCheck="false"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
 
-          <p>
-            <strong>Status:</strong> {result.status}
-          </p>
-
-          {result.error_type && (
-            <p>
-              <strong>Error Type:</strong> {result.error_type}
-            </p>
-          )}
-
-          {result.error_message && (
-            <p>
-              <strong>Error Message:</strong> {result.error_message}
-            </p>
-          )}
-
-          {result.root_cause && (
-            <div className="result-section">
-              <h3>Root Cause Analysis</h3>
-              <p>{result.root_cause}</p>
-            </div>
-          )}
-
-          {result.repaired_code && (
-            <div className="result-section">
-              <h3>Repaired Code</h3>
-
-              <pre>
-                <code>{result.repaired_code}</code>
-              </pre>
-            </div>
-          )}
-
-          {result.message && (
-            <p className="error-message">
-              {result.message}
-            </p>
-          )}
-        </div>
+            <section className="output-pane">
+              <PipelineStepper stageMap={stageMap} loading={loading} />
+              <ResultsPanel
+                originalCode={code}
+                result={result}
+                onApplyFix={handleApplyFix}
+              />
+            </section>
+          </div>
+        </main>
       )}
+
+      {activeTab === "history" && (
+        <HistoryView onLoadIntoEditor={handleLoadFromHistory} />
+      )}
+
+      {activeTab === "security" && <SecurityView health={health} />}
     </div>
   );
 }
-
-export default App;
