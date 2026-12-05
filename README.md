@@ -1,179 +1,108 @@
-# 🩺 CodeMedicAI
-### Autonomous AI-Powered Python Debugging & Code Repair System
+# CodeMedicAI
 
-CodeMedicAI is an AI-powered autonomous debugging assistant designed to identify, analyze, and repair Python runtime errors with minimal human intervention.
+### Privacy-First Autonomous AI Python Debugging & Code Repair System
 
-Instead of simply displaying error messages, CodeMedicAI uses a multi-agent architecture and a locally running Large Language Model (LLM) to investigate errors, understand their root causes, generate corrected code, and validate the proposed repairs through repeated execution.
+CodeMedicAI is a security-hardened, multi-agent Python debugging and automated code repair platform. It combines **AST-level pre-execution safety**, **local secret redaction**, **ephemeral sandboxed execution**, **real-time SSE pipeline streaming**, and **test-driven repair validation** inside an IDE-grade React + Monaco web interface.
 
-The goal is to make debugging more intelligent, systematic, and automated.
+---
 
-## ✨ Key Features
+## Security & Confidentiality Model
 
-- **Automated Error Detection:** Executes Python programs and identifies runtime errors, exceptions, and execution failures.
-- **Intelligent Error Analysis:** Extracts error messages, exception types, traceback details, and relevant source code.
-- **LLM-Based Root Cause Analysis:** Uses a locally hosted LLM to explain why an error occurred.
-- **Autonomous Code Repair:** Generates corrected code based on the identified error and its context.
-- **Iterative Repair Mechanism:** Executes the generated code again and attempts further repairs if necessary, within a configured attempt limit.
-- **Repair Validation:** Checks whether the repaired program executes successfully and validates its output.
-- **Error Logging:** Stores debugging information and execution history in an SQLite database.
-- **Automated Repair Reports:** Generates reports containing error details and successful repair information.
+CodeMedicAI is built so developers can safely inspect and repair proprietary code snippets:
 
-## ⚙️ How It Works
+1. **Zero-Retention Confidential Mode (Default ON):** User source code, tracebacks, and repaired patches are processed only in memory and auto-deleted temporary directories—nothing is persisted to SQLite or disk unless explicitly opted out.
+2. **Local Secret & Credential Scrubber:** Before any prompt is sent to an LLM (or logged when Zero-Retention is off), `security/secret_scrubber.py` detects and masks API keys (OpenAI, GitHub, AWS, Google, Slack, Stripe), JWTs, database URLs, private keys, emails, and credential assignments—restoring them locally only in the final diff returned to the user.
+3. **Pre-Execution AST Security Policy:** `security/ast_scanner.py` inspects both user code and LLM-generated repairs before execution, blocking unsafe modules (`subprocess`, `socket`, `ctypes`, network clients) and reflection escapes (`__subclasses__`, `os.environ`).
+4. **Isolated Sandbox Execution:** `agents/execution_agent.py` executes code in ephemeral `tempfile.TemporaryDirectory()` workspaces with Python isolated mode (`python -I -B`), hard timeouts, output truncation, and stripped environment variables (preventing child code from reading host API keys). Supports optional `SANDBOX_MODE=docker`.
+5. **Multi-Provider LLM Router:** Run 100% locally with **Ollama** (zero external data egress) or configure **Gemini**, **Groq**, or **OpenAI** via environment variables for cloud deployment.
 
-CodeMedicAI follows an automated debugging and repair pipeline.
+---
 
-1. **Code Execution:** The Execution Agent runs the submitted Python program and captures its output or errors.
-2. **Error Analysis:** The Analysis Agent examines the execution result and extracts relevant debugging information.
-3. **Error Logging:** Detected errors are stored in the SQLite database for future reference.
-4. **Root Cause Analysis:** The Root Cause Agent prepares a prompt, and the LLM generates an explanation of the underlying problem.
-5. **Code Generation:** The Repair Agent requests corrected code from the LLM.
-6. **Re-execution:** The generated code is saved and executed again.
-7. **Validation:** The Validator Agent checks whether the repaired program successfully resolves the original issue.
-8. **Final Report:** A repair report is generated when validation succeeds. If the repair fails, the system can proceed with another attempt within its configured limit.
+## Key Features
 
-## 🏗️ System Architecture
+- **Real-Time SSE Agent Pipeline:** Live telemetry across `AST Security Scan → Secret Scrubber → Isolated Sandbox → Traceback Localization → Root Cause Analysis → Autonomous Repair Loop → Validation`.
+- **Monaco Editor + Side-by-Side Diff Viewer:** Syntax-highlighted Python editor paired with red/green line-by-line diffing, one-click **Apply to Editor**, `.py` / `.patch` downloads, and Markdown audit report export.
+- **Test-Driven & Minimal-Diff Validation:** Optional Python `assert` / test cases must pass inside the sandbox after repair, and `difflib` similarity checks prevent destructive rewrites.
+- **History & Anonymous Analytics:** View aggregate repair rates and exception breakdowns, plus optional saved sessions with one-click history wipe (`DELETE /history`).
 
-CodeMedicAI follows a modular, multi-agent architecture in which each agent is responsible for a specific debugging task.
+---
+
+## Architecture
 
 | Component | Responsibility |
 |---|---|
-| Execution Agent | Executes Python code and captures results |
-| Analysis Agent | Identifies exceptions and extracts debugging information |
-| Root Cause Agent | Prepares prompts for LLM-based error explanation |
-| Repair Agent | Generates corrected Python code |
-| Repair Loop Agent | Coordinates iterative repair and execution |
-| Validator Agent | Validates the generated repair |
-| Database Module | Stores error logs using SQLite |
-| Report Writer | Generates repair reports |
+| `security/ast_scanner.py` | Pre-execution static AST guard blocking unsafe imports & calls |
+| `security/secret_scrubber.py` | Regex credential/PII redactor with local restoration |
+| `agents/execution_agent.py` | Ephemeral sandbox execution (`-I`, stripped env, timeout, optional Docker) |
+| `agents/analysis_agent.py` | Deepest-frame traceback extraction & source localization |
+| `agents/root_cause_agent.py` | Structured Root Cause / Explanation / Fix prompt builder |
+| `agents/repair_agent.py` | Minimal-change Python patch prompt generator |
+| `agents/validator_agent.py` | Syntax, diff-similarity, output, and user-test validation |
+| `agents/repair_loop_agent.py` | Stateless iterative repair loop with SSE event emission |
+| `llm_client.py` | Provider-agnostic LLM client (`ollama`, `gemini`, `groq`, `openai`) |
+| `database/database.py` | Zero-retention-aware SQLite storage & anonymous metrics |
+| `api.py` | Hardened Flask API (`/health`, `/samples`, `/diagnose`, `/diagnose/stream`, `/history`, `/stats`) |
 
-## 🛠️ Technology Stack
+---
 
-**Frontend**
-- React
-- Vite
-- Axios
-- JavaScript
+## Local Setup
 
-**Backend**
-- Python
-- Flask
-- Flask-CORS
-
-**AI / LLM**
-- Ollama
-- Qwen 2.5 Coder (1.5B)
-
-**Database**
-- SQLite
-
-**Other Tools**
-- Python subprocess
-- Git and GitHub
-
-## 📂 Project Structure
-
-```text
-CodeMedicAI/
-│
-├── agents/
-│   ├── execution_agent.py
-│   ├── analysis_agent.py
-│   ├── root_cause_agent.py
-│   ├── repair_agent.py
-│   ├── repair_loop_agent.py
-│   └── validator_agent.py
-│
-├── database/
-│   └── database.py
-│
-├── frontend/
-│   └── React application
-│
-├── sandbox/
-│   ├── user_code.py
-│   └── repaired_user_code.py
-│
-├── tests/
-│
-├── api.py
-├── main.py
-├── llm_client.py
-├── file_writer.py
-├── report_writer.py
-└── run_tests.py
-```
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Python 3.10 or later
-- Node.js and npm
-- Ollama
-- Git
-
-### 1. Clone the Repository
+### 1. Backend
 
 ```bash
-git clone https://github.com/anjanakannan5/CodeMedicAI.git
-cd CodeMedicAI
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env
 ```
 
-### 2. Set Up the Python Backend
-
-```bash
-pip install flask flask-cors ollama
-```
-
-### 3. Set Up the LLM
-
-Install Ollama and download the required model:
+For **local zero-egress mode** (default), ensure Ollama is running with a coding model:
 
 ```bash
 ollama pull qwen2.5-coder:1.5b
 ```
 
-Ensure Ollama is running before starting the application.
-
-### 4. Start the Backend
-
-From the project root:
+Start the API server:
 
 ```bash
 python api.py
 ```
 
-The Flask backend runs at:
-
-`http://127.0.0.1:5000`
-
-### 5. Set Up the Frontend
-
-Open another terminal:
+### 2. Frontend
 
 ```bash
 cd frontend
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-Open the local development URL displayed by Vite in your browser.
+---
 
-## 🔮 Future Enhancements
+## Running Tests & Checks
 
-- Support for additional programming languages.
-- Advanced static code analysis before execution.
-- Improved repair validation using test cases.
-- Persistent debugging history with error analytics.
-- Support for more LLM models.
-- Enhanced repair accuracy through contextual debugging and feedback.
+```bash
+# Backend unit & API tests
+pytest tests_unit -v
 
-## 👩‍💻 Author
-
-**Anjana Kannan**
-
-GitHub: [@anjanakannan5](https://github.com/anjanakannan5)
+# Frontend lint & production build
+cd frontend
+npm run lint
+npm run build
+```
 
 ---
 
-*CodeMedicAI — Detect. Diagnose. Repair.*
+## Cloud Deployment Guide
+
+1. **Frontend (Vercel / Netlify):**
+   - Root directory: `frontend`
+   - Build command: `npm run build` (`frontend/vercel.json` included)
+   - Environment variable: `VITE_API_URL=https://your-backend-url`
+2. **Backend (Render / Railway / Fly.io / Docker VPS):**
+   - Uses the included `Dockerfile` (`gunicorn` on port `5000`, non-root user)
+   - Set `LLM_PROVIDER=gemini` (or `groq` / `openai`) and the corresponding API key
+   - Set `CORS_ORIGINS=https://your-frontend-domain.vercel.app`
+   - Set `SANDBOX_MODE=isolated_subprocess` (or `docker` on a Docker-capable host)
