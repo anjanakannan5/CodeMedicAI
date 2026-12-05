@@ -1,10 +1,11 @@
-def create_prompt(analysis):
+def create_prompt(analysis, user_hint: str = ""):
     print("[Root Cause Agent]")
     print("→ Requesting explanation...")
+    hint_block = f"\nUser Context / Hint:\n{user_hint.strip()}\n" if user_hint and user_hint.strip() else ""
     prompt = f"""
 You are an expert Python debugging assistant.
 
-Analyze the following Python error.
+Analyze the following Python error concisely and accurately.
 
 Exception Type:
 {analysis["exception_type"]}
@@ -18,9 +19,12 @@ File Name:
 Line Number:
 {analysis["line_number"]}
 
-Source Code:
+Failing Line:
 {analysis["source_code"]}
 
+Full Traceback:
+{analysis.get("traceback", "")}
+{hint_block}
 Return ONLY the following sections:
 
 Root Cause:

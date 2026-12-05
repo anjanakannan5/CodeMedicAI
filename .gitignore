@@ -1,6 +1,11 @@
 # Python cache
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.local
 
 # Database
 *.db
@@ -15,6 +20,10 @@ sandbox/repaired_user_code.py
 .vscode/
 .idea/
 
-# Environment
+# Virtual environments
 .venv/
 venv/
+
+# Frontend build
+frontend/dist/
+frontend/node_modules/

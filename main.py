@@ -40,7 +40,7 @@ database.save_error(analysis)
 # Generate an explanation of why the error occurred using the LLM
 try:
     prompt = root_cause_agent.create_prompt(analysis)
-    analysis["root_cause_analysis"] = llm_client.ask_llm(prompt)
+    analysis["root_cause_analysis"] = llm_client.ask_llm(prompt, mode="text")
     print("✓ Explanation generated.")
 except Exception as e:
     print("LLM Error:", e)
