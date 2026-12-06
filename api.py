@@ -35,7 +35,7 @@ raw_origins = os.getenv(
     "CORS_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173",
 )
-allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
+allowed_origins = [o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()]
 CORS(app, origins=allowed_origins if allowed_origins != ["*"] else "*")
 
 database.create_database()
