@@ -101,7 +101,7 @@ def test_auth_and_private_user_history_isolation(monkeypatch):
     monkeypatch.setattr(api.llm_client, "ask_llm", fake_ask_llm)
     client = api.app.test_client()
 
-    reg_a = client.post("/auth/register", json={"username": "alice", "password": "Password123!"})
+    reg_a = client.post("/auth/register", json={"username": "alice@example.com", "password": "Password123!"})
     assert reg_a.status_code == 201
     token_a = reg_a.get_json()["token"]
 

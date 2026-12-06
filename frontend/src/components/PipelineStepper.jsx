@@ -1,13 +1,13 @@
 import { AlertTriangle, CheckCircle2, Circle, Loader2, RefreshCw } from "lucide-react";
 
 const STAGES = [
-  { id: "security_scan", label: "Containment Scan" },
-  { id: "secret_redaction", label: "Credential Scrub" },
-  { id: "execution", label: "Quarantine Run" },
-  { id: "analysis", label: "Symptom Trace" },
-  { id: "root_cause", label: "Pathology Report" },
-  { id: "repair", label: "Surgical Patch" },
-  { id: "validation", label: "Recovery Check" },
+  { id: "security_scan", label: "AST Security Check" },
+  { id: "secret_redaction", label: "Secret Redaction" },
+  { id: "execution", label: "Sandbox Execution" },
+  { id: "analysis", label: "Traceback Analysis" },
+  { id: "root_cause", label: "Root Cause AI" },
+  { id: "repair", label: "Patch Generation" },
+  { id: "validation", label: "Test Validation" },
 ];
 
 function StageIcon({ status }) {
@@ -25,9 +25,9 @@ export default function PipelineStepper({ stageMap, loading }) {
   return (
     <div className="stepper-card">
       <div className="stepper-header">
-        <span>Diagnostic Telemetry Protocol</span>
+        <span>Agent Execution Pipeline</span>
         <span className="stepper-meta">
-          {loading ? "Streaming live vitals..." : "Triage complete"}
+          {loading ? "Streaming live steps..." : "Pipeline complete"}
         </span>
       </div>
       <div className="stepper-grid">

@@ -484,10 +484,11 @@ def register():
     username = str(data.get("username", "")).strip().lower()
     password = str(data.get("password", ""))
 
-    if len(username) < 3 or len(username) > 32 or not username.replace("_", "").replace("-", "").isalnum():
+    cleaned = username.replace("_", "").replace("-", "").replace(".", "").replace("@", "").replace("+", "")
+    if len(username) < 3 or len(username) > 120 or not cleaned.isalnum():
         return jsonify({
             "status": "error",
-            "message": "Username must be 3-32 alphanumeric characters (or _ / -).",
+            "message": "Enter a valid username or email (3-120 characters).",
         }), 400
     if len(password) < 8:
         return jsonify({

@@ -46,10 +46,10 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h2>Case History &amp; Lab Vitals</h2>
+          <h2>Run History &amp; Metrics</h2>
           <p>
-            Aggregate telemetry tracks anonymous recovery rates. Personal case logs are
-            strictly isolated per signed-in account—guest runs stay 100% ephemeral.
+            Aggregate metrics only count exception types and pass rates. Saved code history is
+            strictly isolated per signed-in user—guest runs are never stored.
           </p>
         </div>
         <div className="page-actions">
@@ -60,7 +60,7 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
           {user && (
             <button className="btn-danger" onClick={handleClear} disabled={items.length === 0}>
               <Trash2 size={14} />
-              Wipe My Vault
+              Clear My History
             </button>
           )}
         </div>
@@ -69,15 +69,15 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
       {stats && (
         <div className="metrics-grid">
           <div className="metric-card">
-            <span className="metric-label">Total Triage Runs</span>
+            <span className="metric-label">Total Runs</span>
             <span className="metric-value">{stats.total_runs}</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Recovery Success Rate</span>
+            <span className="metric-label">Fix Success Rate</span>
             <span className="metric-value text-emerald">{stats.success_rate}%</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Avg Triage Latency</span>
+            <span className="metric-label">Avg Pipeline Latency</span>
             <span className="metric-value">{stats.avg_duration_ms} ms</span>
           </div>
           <div className="metric-card">
@@ -89,18 +89,18 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
 
       {stats?.breakdown?.length > 0 && (
         <div className="panel-card padded-card">
-          <div className="section-label">Pathology Frequency (Anonymous Counters)</div>
+          <div className="section-label">Exception Frequency (Anonymous Counters)</div>
           <div className="breakdown-list">
             {stats.breakdown.map((row) => {
               const pct = stats.total_runs ? Math.round((row.count / stats.total_runs) * 100) : 0;
               return (
                 <div key={row.exception_type} className="breakdown-row">
-                  <span className="breakdown-name">{row.exception_type || "Healthy"}</span>
+                  <span className="breakdown-name">{row.exception_type || "None"}</span>
                   <div className="breakdown-bar-bg">
                     <div className="breakdown-bar-fill" style={{ width: `${pct}%` }} />
                   </div>
                   <span className="breakdown-count">
-                    {row.count} ({row.repaired_count} stabilized)
+                    {row.count} ({row.repaired_count} fixed)
                   </span>
                 </div>
               );
@@ -111,7 +111,7 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
 
       <div className="panel-card padded-card">
         <div className="section-label">
-          Private Case Vault {user ? `(@${user.username})` : "(Sign In Optional)"}
+          Saved Run History {user ? `(${user.username})` : "(Sign In Optional)"}
         </div>
 
         {!user ? (
@@ -122,19 +122,19 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
             <div>
               <strong>Guest Confidentiality Enforced</strong>
               <p>
-                In Guest mode, CodeMedic AI never saves your code to a shared database. Sign in
-                to unlock a private, account-isolated Case Vault when you toggle Zero-Retention off.
+                In Guest mode, CodeMedic AI never writes your code to a shared database. Sign in
+                to unlock private, account-isolated history when you turn Zero-Retention off.
               </p>
             </div>
             <button className="btn-coral" onClick={onOpenAuth}>
               <LogIn size={14} />
-              Sign In / Create Vault
+              Sign In / Create Account
             </button>
           </div>
         ) : items.length === 0 ? (
           <div className="empty-history">
-            Your private Case Vault is empty. Toggle <strong>Zero-Retention</strong> off on the
-            Triage Bench to archive future diagnoses under <strong>@{user.username}</strong>.
+            No saved runs yet. Toggle <strong>Zero-Retention</strong> off on the Code Debugger
+            tab to save future runs under <strong>{user.username}</strong>.
           </div>
         ) : (
           <div className="history-list">
@@ -143,7 +143,7 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
                 <div className="history-main">
                   <div className="history-top">
                     <span className={`badge ${item.repaired ? "badge-emerald" : "badge-coral"}`}>
-                      {item.repaired ? "STABILIZED" : "UNRESOLVED"}
+                      {item.repaired ? "FIXED" : "FAILED"}
                     </span>
                     <strong>{item.exception_type}</strong>
                     <span className="history-msg">{item.error_message}</span>
@@ -160,7 +160,7 @@ export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
                   onClick={() => onLoadIntoEditor(item.full_source_code)}
                 >
                   <ArrowUpRight size={13} />
-                  Load Case
+                  Load in Editor
                 </button>
               </div>
             ))}

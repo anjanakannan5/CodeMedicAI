@@ -1,4 +1,4 @@
-import { EyeOff, FileCode2, HeartPulse, KeyRound, RotateCcw } from "lucide-react";
+import { EyeOff, FileCode2, KeyRound, Play, RotateCcw } from "lucide-react";
 
 export default function PrivacyBar({
   confidentialMode,
@@ -22,8 +22,8 @@ export default function PrivacyBar({
           className="toggle-card"
           title={
             isAuthenticated
-              ? "When enabled, your code and errors are never saved to disk or database."
-              : "Guest mode enforces Zero-Retention automatically. Sign in to save private case history."
+              ? "When enabled, your code and tracebacks are never saved to the database."
+              : "Guest mode enforces Zero-Retention automatically. Sign in to save private run history."
           }
         >
           <input
@@ -41,7 +41,7 @@ export default function PrivacyBar({
                   ? isAuthenticated
                     ? "No storage (ephemeral)"
                     : "Guest locked ON"
-                  : "Saving to private vault"}
+                  : "Saving to my account"}
               </small>
             </span>
           </span>
@@ -71,11 +71,11 @@ export default function PrivacyBar({
         <div className="select-wrap">
           <FileCode2 size={14} />
           <select
-            aria-label="Load clinical sample case"
+            aria-label="Load sample bug"
             value={selectedSample}
             onChange={(e) => onSelectSample(e.target.value)}
           >
-            <option value="">Sample Cases...</option>
+            <option value="">Sample Bugs...</option>
             {samples.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title}
@@ -84,8 +84,8 @@ export default function PrivacyBar({
           </select>
         </div>
 
-        <div className="select-wrap" title="Maximum autonomous surgical repair attempts">
-          <span className="select-label">Attempts:</span>
+        <div className="select-wrap" title="Maximum autonomous repair attempts">
+          <span className="select-label">Retries:</span>
           <select
             aria-label="Max repair attempts"
             value={maxAttempts}
@@ -97,14 +97,14 @@ export default function PrivacyBar({
           </select>
         </div>
 
-        <button className="btn-secondary" onClick={onReset} disabled={loading} title="Clear diagnosis">
+        <button className="btn-secondary" onClick={onReset} disabled={loading} title="Clear output">
           <RotateCcw size={14} />
           Clear
         </button>
 
         <button className="btn-coral" onClick={onRun} disabled={loading}>
-          <HeartPulse size={15} />
-          {loading ? "Diagnosing..." : "Run Triage & Repair"}
+          <Play size={15} />
+          {loading ? "Running Pipeline..." : "Debug & Auto-Fix"}
         </button>
       </div>
     </div>

@@ -1,6 +1,12 @@
-export default function BrandLogo({ size = 38 }) {
+export default function BrandLogo({ size = 38, onClick, subtitle = "Confidential Python Debugging & Repair" }) {
   return (
-    <div className="brand">
+    <div
+      className={`brand ${onClick ? "brand-clickable" : ""}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => e.key === "Enter" && onClick() : undefined}
+    >
       <svg
         width={size}
         height={size}
@@ -39,7 +45,7 @@ export default function BrandLogo({ size = 38 }) {
           <span className="wm-medic">Medic</span>
           <span className="wm-ai"> AI</span>
         </div>
-        <div className="brand-sub">Clinical Code Triage &amp; Confidential Repair</div>
+        {subtitle && <div className="brand-sub">{subtitle}</div>}
       </div>
     </div>
   );

@@ -1,34 +1,34 @@
 import { Activity } from "lucide-react";
 
-export default function EcgPulseMonitor({ loading, result }) {
+export default function PulseMonitor({ loading, result }) {
   let state = "standby";
-  let statusLabel = "STANDBY • NORMAL SINUS";
-  let bpm = "72 BPM";
+  let statusLabel = "READY • SANDBOX IDLE";
+  let metric = "IDLE";
 
   if (loading) {
     state = "scanning";
-    statusLabel = "TRIAGE ACTIVE • SCANNING CODE";
-    bpm = "118 BPM";
+    statusLabel = "RUNNING • ANALYZING & PATCHING";
+    metric = "LIVE";
   } else if (result?.status === "blocked") {
     state = "critical";
-    statusLabel = "QUARANTINED • POLICY BLOCK";
-    bpm = "ALERT";
+    statusLabel = "BLOCKED • SECURITY POLICY VIOLATION";
+    metric = "DENIED";
   } else if (result?.status === "error") {
     state = "critical";
-    statusLabel = "SIGNAL LOST • OFFLINE";
-    bpm = "---";
+    statusLabel = "ERROR • BACKEND UNREACHABLE";
+    metric = "OFFLINE";
   } else if (result?.status === "success") {
     state = "healthy";
-    statusLabel = "HEALTHY • ZERO DEFECTS";
-    bpm = "68 BPM";
+    statusLabel = "PASSED • ZERO ERRORS FOUND";
+    metric = `${result.duration_ms ?? 0} ms`;
   } else if (result?.status === "failed" && result?.repaired) {
     state = "healthy";
-    statusLabel = "REPAIRED • VITALS STABILIZED";
-    bpm = "70 BPM";
+    statusLabel = "FIXED • PATCH VALIDATED";
+    metric = `${result.duration_ms ?? 0} ms`;
   } else if (result?.status === "failed" && !result?.repaired) {
     state = "critical";
-    statusLabel = "CRITICAL • UNRESOLVED FAULT";
-    bpm = "142 BPM";
+    statusLabel = "FAILED • COULD NOT AUTO-REPAIR";
+    metric = `${result.duration_ms ?? 0} ms`;
   }
 
   return (
@@ -58,7 +58,7 @@ export default function EcgPulseMonitor({ loading, result }) {
       </div>
 
       <div className="ecg-right">
-        <span className="ecg-bpm">{bpm}</span>
+        <span className="ecg-bpm">{metric}</span>
       </div>
     </div>
   );

@@ -1,42 +1,87 @@
-:root {
+:root,
+[data-theme="light"] {
   --bg-canvas: #f3f6f8;
   --bg-surface: #ffffff;
   --bg-subtle: #f8fafc;
+  --bg-elevated: #edf2f7;
   --bg-navy: #0b1a28;
   --bg-navy-elevated: #12263a;
+  --bg-code: #0b1a28;
 
   --border-subtle: #dce4ec;
   --border-strong: #c3d0dc;
+  --grid-line: rgba(11, 26, 40, 0.03);
 
   --text-primary: #0b1a28;
   --text-secondary: #47586b;
   --text-muted: #6c7c8e;
+  --text-on-code: #e2e8f0;
 
   --medic-emerald: #10a362;
   --medic-emerald-dark: #0b844e;
   --medic-emerald-bg: #e7f7ef;
-  --medic-emerald-border: rgba(16, 163, 98, 0.28);
+  --medic-emerald-border: rgba(16, 163, 98, 0.3);
 
   --medic-coral: #f25c3b;
   --medic-coral-dark: #da4626;
   --medic-coral-bg: #fff0ec;
-  --medic-coral-border: rgba(242, 92, 59, 0.3);
+  --medic-coral-border: rgba(242, 92, 59, 0.32);
 
   --medic-amber: #d97706;
   --medic-amber-bg: #fef3c7;
 
+  --topbar-bg: rgba(255, 255, 255, 0.92);
   --shadow-card: 0 1px 3px rgba(11, 26, 40, 0.05), 0 6px 18px rgba(11, 26, 40, 0.04);
-  --shadow-modal: 0 20px 50px rgba(11, 26, 40, 0.22);
+  --shadow-elevated: 0 18px 40px rgba(11, 26, 40, 0.12);
 
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #07111b;
+  --bg-surface: #0d1d2d;
+  --bg-subtle: #112437;
+  --bg-elevated: #162e46;
+  --bg-navy: #091522;
+  --bg-navy-elevated: #102336;
+  --bg-code: #060f18;
+
+  --border-subtle: #1b334b;
+  --border-strong: #274766;
+  --grid-line: rgba(255, 255, 255, 0.025);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #9fb0c2;
+  --text-muted: #708499;
+  --text-on-code: #e2e8f0;
+
+  --medic-emerald: #19c37d;
+  --medic-emerald-dark: #34d399;
+  --medic-emerald-bg: rgba(16, 163, 98, 0.16);
+  --medic-emerald-border: rgba(25, 195, 125, 0.35);
+
+  --medic-coral: #ff6b4a;
+  --medic-coral-dark: #ff856a;
+  --medic-coral-bg: rgba(242, 92, 59, 0.16);
+  --medic-coral-border: rgba(255, 107, 74, 0.35);
+
+  --medic-amber: #fbbf24;
+  --medic-amber-bg: rgba(217, 119, 6, 0.16);
+
+  --topbar-bg: rgba(13, 29, 45, 0.9);
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --shadow-elevated: 0 20px 50px rgba(0, 0, 0, 0.45);
+
+  color-scheme: dark;
+}
+
+:root {
   --font-sans: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  color-scheme: light;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
-  color: var(--text-primary);
-  background-color: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -47,11 +92,13 @@
 body {
   margin: 0;
   min-height: 100vh;
+  color: var(--text-primary);
   background-color: var(--bg-canvas);
   background-image:
-    linear-gradient(to right, rgba(11, 26, 40, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 26, 40, 0.028) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 28px 28px;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 #root {

@@ -3,12 +3,13 @@ import Editor from "@monaco-editor/react";
 import { ChevronDown, ChevronUp, FlaskConical, Lock, MessageSquarePlus } from "lucide-react";
 
 import { fetchHealth, fetchMe, fetchSamples, setStoredToken, streamDiagnosis } from "./api";
-import AuthModal from "./components/AuthModal";
-import EcgPulseMonitor from "./components/EcgPulseMonitor";
+import AuthPage from "./components/AuthPage";
 import Header from "./components/Header";
 import HistoryView from "./components/HistoryView";
+import LandingPage from "./components/LandingPage";
 import PipelineStepper from "./components/PipelineStepper";
 import PrivacyBar from "./components/PrivacyBar";
+import PulseMonitor from "./components/PulseMonitor";
 import ResultsPanel from "./components/ResultsPanel";
 import SecurityView from "./components/SecurityView";
 import "./App.css";
@@ -23,14 +24,17 @@ result = calculate_average(data)
 print("The average is:", result)`;
 
 export default function App() {
+  const [theme, setTheme] = useState(() => localStorage.getItem("codemedic_theme") || "light");
+  const [page, setPage] = useState("launch"); // "launch" | "auth" | "dashboard"
+  const [authInitialMode, setAuthInitialMode] = useState("login");
   const [activeTab, setActiveTab] = useState("debugger");
+
   const [health, setHealth] = useState(null);
   const [backendOnline, setBackendOnline] = useState(false);
   const [samples, setSamples] = useState([]);
   const [selectedSample, setSelectedSample] = useState("");
 
   const [user, setUser] = useState(null);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [code, setCode] = useState(DEFAULT_CODE);
   const [testCode, setTestCode] = useState(
@@ -48,6 +52,11 @@ export default function App() {
   const [result, setResult] = useState(null);
 
   useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("codemedic_theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
     fetchHealth()
       .then((h) => {
         setHealth(h);
@@ -61,14 +70,25 @@ export default function App() {
 
     fetchMe()
       .then((res) => {
-        if (res.authenticated && res.user) setUser(res.user);
+        if (res.authenticated && res.user) {
+          setUser(res.user);
+        }
       })
       .catch(() => {});
   }, []);
 
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
+  const openAuthPage = (mode = "login") => {
+    setAuthInitialMode(mode);
+    setPage("auth");
+  };
+
   const handleToggleConfidential = (nextChecked) => {
     if (!nextChecked && !user) {
-      setAuthModalOpen(true);
+      openAuthPage("login");
       return;
     }
     setConfidentialMode(nextChecked);
@@ -121,7 +141,7 @@ export default function App() {
     } catch (err) {
       setResult({
         status: "error",
-        message: err.message || "Unable to connect to CodeMedic AI lab.",
+        message: err.message || "Unable to connect to CodeMedic AI backend.",
       });
     } finally {
       setLoading(false);
@@ -146,6 +166,39 @@ export default function App() {
     }
   };
 
+  if (page === "launch") {
+    return (
+      <LandingPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onGoAuth={(mode) => openAuthPage(mode)}
+        onGoDashboard={() => setPage("dashboard")}
+        user={user}
+        backendOnline={backendOnline}
+      />
+    );
+  }
+
+  if (page === "auth") {
+    return (
+      <AuthPage
+        initialMode={authInitialMode}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onBack={() => setPage("launch")}
+        onContinueGuest={() => {
+          setConfidentialMode(true);
+          setPage("dashboard");
+        }}
+        onAuthenticated={(u) => {
+          setUser(u);
+          setConfidentialMode(false);
+          setPage("dashboard");
+        }}
+      />
+    );
+  }
+
   return (
     <div className="app-shell">
       <Header
@@ -154,22 +207,16 @@ export default function App() {
         health={health}
         backendOnline={backendOnline}
         user={user}
-        onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenAuth={() => openAuthPage("login")}
         onLogout={handleLogout}
-      />
-
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onAuthenticated={(u) => {
-          setUser(u);
-          setConfidentialMode(false);
-        }}
+        onGoHome={() => setPage("launch")}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {activeTab === "debugger" && (
         <main className="workspace">
-          <EcgPulseMonitor loading={loading} result={result} />
+          <PulseMonitor loading={loading} result={result} />
 
           <PrivacyBar
             confidentialMode={user ? confidentialMode : true}
@@ -192,7 +239,7 @@ export default function App() {
               <div className="pane-header">
                 <div className="pane-title">
                   <span className="lang-dot" />
-                  <span>patient_snippet.py</span>
+                  <span>main.py</span>
                 </div>
                 <div className="pane-badges">
                   {(confidentialMode || !user) && (
@@ -208,7 +255,7 @@ export default function App() {
                 <Editor
                   height="380px"
                   defaultLanguage="python"
-                  theme="vs-dark"
+                  theme={theme === "dark" ? "vs-dark" : "vs"}
                   value={code}
                   onChange={(val) => setCode(val ?? "")}
                   options={{
@@ -229,7 +276,7 @@ export default function App() {
                   onClick={() => setShowAdvanced(!showAdvanced)}
                 >
                   <span>
-                    <FlaskConical size={14} /> Clinical Assertions &amp; Treatment Guidance (Optional)
+                    <FlaskConical size={14} /> Validation Tests &amp; Repair Hint (Optional)
                   </span>
                   {showAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </button>
@@ -238,7 +285,7 @@ export default function App() {
                   <div className="drawer-body">
                     <div className="field-group">
                       <label htmlFor="hint-input">
-                        <MessageSquarePlus size={13} /> Treatment Constraint / Hint
+                        <MessageSquarePlus size={13} /> Repair Constraint / Hint
                       </label>
                       <input
                         id="hint-input"
@@ -251,7 +298,7 @@ export default function App() {
 
                     <div className="field-group">
                       <label htmlFor="test-code-area">
-                        <FlaskConical size={13} /> Python Assertions (Must Pass Recovery Check)
+                        <FlaskConical size={13} /> Python Assertions (Must Pass After Fix)
                       </label>
                       <textarea
                         id="test-code-area"
@@ -273,6 +320,7 @@ export default function App() {
                 originalCode={code}
                 result={result}
                 onApplyFix={handleApplyFix}
+                theme={theme}
               />
             </section>
           </div>
@@ -283,7 +331,7 @@ export default function App() {
         <HistoryView
           onLoadIntoEditor={handleLoadFromHistory}
           user={user}
-          onOpenAuth={() => setAuthModalOpen(true)}
+          onOpenAuth={() => openAuthPage("login")}
         />
       )}
 
