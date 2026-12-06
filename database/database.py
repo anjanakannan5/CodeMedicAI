@@ -1,7 +1,7 @@
 import os
 import sqlite3
 from datetime import datetime
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 DB_PATH = os.getenv("CODEMEDIC_DB_PATH", "codemedic.db")
@@ -17,8 +17,20 @@ def create_database():
     try:
         curr.execute(
             """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+
+        curr.execute(
+            """
             CREATE TABLE IF NOT EXISTS error_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
                 exception_type TEXT,
                 error_message TEXT,
                 line_number TEXT,
@@ -52,10 +64,10 @@ def create_database():
             """
         )
 
-        # Ensure new columns exist if upgrading an older codemedic.db
         curr.execute("PRAGMA table_info(error_logs)")
         existing_cols = {row[1] for row in curr.fetchall()}
         migrations = {
+            "user_id": "INTEGER",
             "repaired_code": "TEXT",
             "root_cause": "TEXT",
             "repaired": "INTEGER DEFAULT 0",
@@ -70,6 +82,53 @@ def create_database():
         conn.commit()
     except sqlite3.Error as err:
         print(f"Database init error: {err}")
+    finally:
+        conn.close()
+
+
+def create_user(username: str, password_hash: str) -> Optional[Dict]:
+    conn = _connect()
+    curr = conn.cursor()
+    try:
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        curr.execute(
+            "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+            (username, password_hash, now),
+        )
+        conn.commit()
+        return {"id": curr.lastrowid, "username": username, "created_at": now}
+    except sqlite3.IntegrityError:
+        return None
+    finally:
+        conn.close()
+
+
+def get_user_by_username(username: str) -> Optional[Dict]:
+    conn = _connect()
+    conn.row_factory = sqlite3.Row
+    curr = conn.cursor()
+    try:
+        curr.execute(
+            "SELECT id, username, password_hash, created_at FROM users WHERE username = ?",
+            (username,),
+        )
+        row = curr.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_user_by_id(user_id: int) -> Optional[Dict]:
+    conn = _connect()
+    conn.row_factory = sqlite3.Row
+    curr = conn.cursor()
+    try:
+        curr.execute(
+            "SELECT id, username, created_at FROM users WHERE id = ?",
+            (user_id,),
+        )
+        row = curr.fetchone()
+        return dict(row) if row else None
     finally:
         conn.close()
 
@@ -120,6 +179,7 @@ def save_diagnosis_record(
     duration_ms: float = 0.0,
     secrets_redacted: int = 0,
     confidential_mode: bool = True,
+    user_id: Optional[int] = None,
 ):
     """
     When confidential_mode=True (zero-retention), user source code, tracebacks,
@@ -143,13 +203,14 @@ def save_diagnosis_record(
         curr.execute(
             """
             INSERT INTO error_logs (
-                exception_type, error_message, line_number, file_name,
+                user_id, exception_type, error_message, line_number, file_name,
                 source_code, full_source_code, repaired_code, root_cause,
                 repaired, attempts_used, duration_ms, secrets_redacted,
                 traceback, timestamp
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
+                user_id,
                 analysis.get("exception_type", ""),
                 analysis.get("error_message", ""),
                 str(analysis.get("line_number", "")),
@@ -173,7 +234,9 @@ def save_diagnosis_record(
         conn.close()
 
 
-def get_history(limit: int = 30) -> List[Dict]:
+def get_history(user_id: Optional[int] = None, limit: int = 30) -> List[Dict]:
+    if user_id is None:
+        return []
     conn = _connect()
     conn.row_factory = sqlite3.Row
     curr = conn.cursor()
@@ -184,10 +247,11 @@ def get_history(limit: int = 30) -> List[Dict]:
                    source_code, full_source_code, repaired_code, root_cause,
                    repaired, attempts_used, duration_ms, secrets_redacted, timestamp
             FROM error_logs
+            WHERE user_id = ?
             ORDER BY id DESC
             LIMIT ?
             """,
-            (limit,),
+            (user_id, limit),
         )
         rows = curr.fetchall()
         return [
@@ -204,11 +268,14 @@ def get_history(limit: int = 30) -> List[Dict]:
         conn.close()
 
 
-def clear_history() -> int:
+def clear_history(user_id: Optional[int] = None) -> int:
     conn = _connect()
     curr = conn.cursor()
     try:
-        curr.execute("DELETE FROM error_logs")
+        if user_id is None:
+            curr.execute("DELETE FROM error_logs")
+        else:
+            curr.execute("DELETE FROM error_logs WHERE user_id = ?", (user_id,))
         deleted = curr.rowcount
         conn.commit()
         return deleted

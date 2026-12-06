@@ -15,6 +15,12 @@ import agents.root_cause_agent as root_cause_agent
 import database.database as database
 import llm_client
 from security.ast_scanner import scan_code_safety
+from security.auth import (
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 from security.secret_scrubber import restore_secrets, scrub_secrets
 
 
@@ -119,9 +125,20 @@ def apply_security_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.path.startswith(("/diagnose", "/history")):
+    if request.path.startswith(("/diagnose", "/history", "/auth")):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
+
+
+def _get_current_user() -> Optional[Dict]:
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        return None
+    token = auth_header[7:].strip()
+    claims = decode_access_token(token)
+    if not claims:
+        return None
+    return database.get_user_by_id(claims["uid"])
 
 
 def _check_rate_limit() -> Optional[Response]:
@@ -189,12 +206,15 @@ def _sanitize_analysis_for_llm(analysis: Dict, secrets_map: Dict[str, str]) -> D
 def _run_diagnosis_pipeline(
     data: Dict,
     emit: Optional[Callable[[Dict], None]] = None,
+    user_id: Optional[int] = None,
 ) -> tuple:
     pipeline_start = time.perf_counter()
     code = data["code"]
     test_code = (data.get("test_code") or "").strip()
     user_hint = (data.get("user_hint") or "").strip()
-    confidential_mode = bool(data.get("confidential_mode", True))
+    # Guests are strictly enforced in Zero-Retention mode so nothing enters shared storage.
+    requested_confidential = bool(data.get("confidential_mode", True))
+    confidential_mode = True if user_id is None else requested_confidential
     redact_secrets_flag = bool(data.get("redact_secrets", True))
     max_attempts = min(max(int(data.get("max_attempts", MAX_ATTEMPTS)), 1), 5)
 
@@ -406,6 +426,7 @@ def _run_diagnosis_pipeline(
         duration_ms=total_ms,
         secrets_redacted=len(redaction_findings),
         confidential_mode=confidential_mode,
+        user_id=user_id,
     )
 
     payload = {
@@ -453,6 +474,64 @@ def get_samples():
     return jsonify({"samples": SAMPLE_BUGS})
 
 
+@app.route("/auth/register", methods=["POST"])
+def register():
+    limited = _check_rate_limit()
+    if limited:
+        return limited
+
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username", "")).strip().lower()
+    password = str(data.get("password", ""))
+
+    if len(username) < 3 or len(username) > 32 or not username.replace("_", "").replace("-", "").isalnum():
+        return jsonify({
+            "status": "error",
+            "message": "Username must be 3-32 alphanumeric characters (or _ / -).",
+        }), 400
+    if len(password) < 8:
+        return jsonify({
+            "status": "error",
+            "message": "Password must be at least 8 characters.",
+        }), 400
+
+    user = database.create_user(username, hash_password(password))
+    if not user:
+        return jsonify({"status": "error", "message": "Username already exists."}), 409
+
+    token = create_access_token(user["id"], user["username"])
+    return jsonify({"token": token, "user": user}), 201
+
+
+@app.route("/auth/login", methods=["POST"])
+def login():
+    limited = _check_rate_limit()
+    if limited:
+        return limited
+
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username", "")).strip().lower()
+    password = str(data.get("password", ""))
+
+    user = database.get_user_by_username(username)
+    if not user or not verify_password(password, user["password_hash"]):
+        return jsonify({"status": "error", "message": "Invalid username or password."}), 401
+
+    token = create_access_token(user["id"], user["username"])
+    return jsonify({
+        "token": token,
+        "user": {"id": user["id"], "username": user["username"], "created_at": user["created_at"]},
+    })
+
+
+@app.route("/auth/me", methods=["GET"])
+def auth_me():
+    user = _get_current_user()
+    if not user:
+        return jsonify({"authenticated": False, "user": None}), 200
+    return jsonify({"authenticated": True, "user": user}), 200
+
+
 @app.route("/diagnose", methods=["POST"])
 def diagnose():
     limited = _check_rate_limit()
@@ -465,7 +544,11 @@ def diagnose():
         body, status_code = invalid
         return jsonify(body), status_code
 
-    payload, status_code = _run_diagnosis_pipeline(data)
+    current_user = _get_current_user()
+    payload, status_code = _run_diagnosis_pipeline(
+        data,
+        user_id=current_user["id"] if current_user else None,
+    )
     return jsonify(payload), status_code
 
 
@@ -481,6 +564,9 @@ def diagnose_stream():
         body, status_code = invalid
         return jsonify(body), status_code
 
+    current_user = _get_current_user()
+    uid = current_user["id"] if current_user else None
+
     def event_stream():
         import queue
         import threading
@@ -490,7 +576,7 @@ def diagnose_stream():
 
         def worker():
             try:
-                payload, status_code = _run_diagnosis_pipeline(data, emit=q.put)
+                payload, status_code = _run_diagnosis_pipeline(data, emit=q.put, user_id=uid)
                 q.put({"stage": "complete", "status": "done", "status_code": status_code, "result": payload})
             except Exception as exc:
                 q.put({"stage": "error", "status": "failed", "message": str(exc)})
@@ -517,13 +603,19 @@ def diagnose_stream():
 
 @app.route("/history", methods=["GET"])
 def history():
+    user = _get_current_user()
+    if not user:
+        return jsonify({"items": [], "requires_auth": True}), 200
     limit = min(max(int(request.args.get("limit", "30")), 1), 100)
-    return jsonify({"items": database.get_history(limit=limit)})
+    return jsonify({"items": database.get_history(user_id=user["id"], limit=limit), "requires_auth": False})
 
 
 @app.route("/history", methods=["DELETE"])
 def delete_history():
-    deleted = database.clear_history()
+    user = _get_current_user()
+    if not user:
+        return jsonify({"status": "error", "message": "Authentication required."}), 401
+    deleted = database.clear_history(user_id=user["id"])
     return jsonify({"deleted": deleted, "message": f"Cleared {deleted} stored record(s)."})
 
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowUpRight, Lock, LogIn, RefreshCw, Trash2 } from "lucide-react";
 import { clearHistory, fetchHistory, fetchStats } from "../api";
 
-export default function HistoryView({ onLoadIntoEditor }) {
+export default function HistoryView({ onLoadIntoEditor, user, onOpenAuth }) {
   const [stats, setStats] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,7 +35,7 @@ export default function HistoryView({ onLoadIntoEditor }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user]);
 
   const handleClear = async () => {
     await clearHistory();
@@ -46,10 +46,10 @@ export default function HistoryView({ onLoadIntoEditor }) {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h2>History &amp; Repair Analytics</h2>
+          <h2>Case History &amp; Lab Vitals</h2>
           <p>
-            Zero-Retention runs only increment anonymous exception counters—source code is
-            recorded only when Zero-Retention is switched off.
+            Aggregate telemetry tracks anonymous recovery rates. Personal case logs are
+            strictly isolated per signed-in account—guest runs stay 100% ephemeral.
           </p>
         </div>
         <div className="page-actions">
@@ -57,48 +57,50 @@ export default function HistoryView({ onLoadIntoEditor }) {
             <RefreshCw size={14} />
             Refresh
           </button>
-          <button className="btn-danger" onClick={handleClear} disabled={items.length === 0}>
-            <Trash2 size={14} />
-            Wipe Saved History
-          </button>
+          {user && (
+            <button className="btn-danger" onClick={handleClear} disabled={items.length === 0}>
+              <Trash2 size={14} />
+              Wipe My Vault
+            </button>
+          )}
         </div>
       </div>
 
       {stats && (
         <div className="metrics-grid">
           <div className="metric-card">
-            <span className="metric-label">Total Runs</span>
+            <span className="metric-label">Total Triage Runs</span>
             <span className="metric-value">{stats.total_runs}</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Repair Success Rate</span>
+            <span className="metric-label">Recovery Success Rate</span>
             <span className="metric-value text-emerald">{stats.success_rate}%</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Avg Pipeline Latency</span>
+            <span className="metric-label">Avg Triage Latency</span>
             <span className="metric-value">{stats.avg_duration_ms} ms</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Confidential Runs</span>
-            <span className="metric-value text-blue">{stats.confidential_runs}</span>
+            <span className="metric-label">Zero-Retention Runs</span>
+            <span className="metric-value text-coral">{stats.confidential_runs}</span>
           </div>
         </div>
       )}
 
       {stats?.breakdown?.length > 0 && (
-        <div className="panel-card">
-          <div className="section-label">Exception Frequency Breakdown (Anonymous)</div>
+        <div className="panel-card padded-card">
+          <div className="section-label">Pathology Frequency (Anonymous Counters)</div>
           <div className="breakdown-list">
             {stats.breakdown.map((row) => {
               const pct = stats.total_runs ? Math.round((row.count / stats.total_runs) * 100) : 0;
               return (
                 <div key={row.exception_type} className="breakdown-row">
-                  <span className="breakdown-name">{row.exception_type || "Unknown"}</span>
+                  <span className="breakdown-name">{row.exception_type || "Healthy"}</span>
                   <div className="breakdown-bar-bg">
                     <div className="breakdown-bar-fill" style={{ width: `${pct}%` }} />
                   </div>
                   <span className="breakdown-count">
-                    {row.count} ({row.repaired_count} fixed)
+                    {row.count} ({row.repaired_count} stabilized)
                   </span>
                 </div>
               );
@@ -107,12 +109,32 @@ export default function HistoryView({ onLoadIntoEditor }) {
         </div>
       )}
 
-      <div className="panel-card">
-        <div className="section-label">Saved Diagnosis Sessions (Non-Confidential Mode Only)</div>
-        {items.length === 0 ? (
+      <div className="panel-card padded-card">
+        <div className="section-label">
+          Private Case Vault {user ? `(@${user.username})` : "(Sign In Optional)"}
+        </div>
+
+        {!user ? (
+          <div className="vault-locked">
+            <div className="vault-lock-icon">
+              <Lock size={20} />
+            </div>
+            <div>
+              <strong>Guest Confidentiality Enforced</strong>
+              <p>
+                In Guest mode, CodeMedic AI never saves your code to a shared database. Sign in
+                to unlock a private, account-isolated Case Vault when you toggle Zero-Retention off.
+              </p>
+            </div>
+            <button className="btn-coral" onClick={onOpenAuth}>
+              <LogIn size={14} />
+              Sign In / Create Vault
+            </button>
+          </div>
+        ) : items.length === 0 ? (
           <div className="empty-history">
-            No saved sessions. Runs executed with <strong>Zero-Retention</strong> enabled leave
-            zero code traces in the database.
+            Your private Case Vault is empty. Toggle <strong>Zero-Retention</strong> off on the
+            Triage Bench to archive future diagnoses under <strong>@{user.username}</strong>.
           </div>
         ) : (
           <div className="history-list">
@@ -120,8 +142,8 @@ export default function HistoryView({ onLoadIntoEditor }) {
               <div key={item.id} className="history-item">
                 <div className="history-main">
                   <div className="history-top">
-                    <span className={`badge ${item.repaired ? "badge-emerald" : "badge-red"}`}>
-                      {item.repaired ? "REPAIRED" : "FAILED"}
+                    <span className={`badge ${item.repaired ? "badge-emerald" : "badge-coral"}`}>
+                      {item.repaired ? "STABILIZED" : "UNRESOLVED"}
                     </span>
                     <strong>{item.exception_type}</strong>
                     <span className="history-msg">{item.error_message}</span>
@@ -138,7 +160,7 @@ export default function HistoryView({ onLoadIntoEditor }) {
                   onClick={() => onLoadIntoEditor(item.full_source_code)}
                 >
                   <ArrowUpRight size={13} />
-                  Load
+                  Load Case
                 </button>
               </div>
             ))}

@@ -3,7 +3,6 @@ import tempfile
 
 import pytest
 
-# Use an isolated temporary DB for API tests
 _TMP_DB = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 _TMP_DB.close()
 os.environ["CODEMEDIC_DB_PATH"] = _TMP_DB.name
@@ -16,6 +15,10 @@ import database.database as database  # noqa: E402
 def reset_db_and_limits():
     database.create_database()
     database.clear_history()
+    conn = database._connect()
+    conn.execute("DELETE FROM users")
+    conn.commit()
+    conn.close()
     api._rate_buckets.clear()
     yield
 
@@ -71,7 +74,7 @@ def test_diagnose_confidential_mode_redacts_secrets_and_retains_nothing(monkeypa
         "/diagnose",
         json={
             "code": buggy_code,
-            "confidential_mode": True,
+            "confidential_mode": False,  # Guest is always enforced in Zero-Retention
             "redact_secrets": True,
         },
     )
@@ -79,19 +82,17 @@ def test_diagnose_confidential_mode_redacts_secrets_and_retains_nothing(monkeypa
     data = res.get_json()
 
     assert data["repaired"] is True
-    # Secrets never reached the LLM prompts
     assert all(secret not in p for p in seen_prompts)
-    # Secrets were restored locally in the returned repaired code
     assert secret in data["repaired_code"]
     assert data["privacy_report"]["secrets_redacted"] >= 1
     assert data["privacy_report"]["zero_retention"] is True
 
-    # Zero-retention mode: nothing stored in history
-    hist = client.get("/history").get_json()["items"]
-    assert hist == []
+    hist_res = client.get("/history").get_json()
+    assert hist_res["items"] == []
+    assert hist_res["requires_auth"] is True
 
 
-def test_diagnose_non_confidential_stores_redacted_history_and_deletes(monkeypatch):
+def test_auth_and_private_user_history_isolation(monkeypatch):
     def fake_ask_llm(prompt, mode="code"):
         if mode == "text":
             return "Root Cause:\nDivision by zero."
@@ -100,8 +101,18 @@ def test_diagnose_non_confidential_stores_redacted_history_and_deletes(monkeypat
     monkeypatch.setattr(api.llm_client, "ask_llm", fake_ask_llm)
     client = api.app.test_client()
 
+    reg_a = client.post("/auth/register", json={"username": "alice", "password": "Password123!"})
+    assert reg_a.status_code == 201
+    token_a = reg_a.get_json()["token"]
+
+    reg_b = client.post("/auth/register", json={"username": "bob", "password": "Password123!"})
+    assert reg_b.status_code == 201
+    token_b = reg_b.get_json()["token"]
+
+    # Alice saves a non-confidential diagnosis
     res = client.post(
         "/diagnose",
+        headers={"Authorization": f"Bearer {token_a}"},
         json={
             "code": "def f():\n    return 1 / 0\nprint(f())\n",
             "confidential_mode": False,
@@ -110,9 +121,13 @@ def test_diagnose_non_confidential_stores_redacted_history_and_deletes(monkeypat
     assert res.status_code == 200
     assert res.get_json()["repaired"] is True
 
-    hist = client.get("/history").get_json()["items"]
-    assert len(hist) == 1
+    # Alice sees her history; Bob sees none
+    hist_a = client.get("/history", headers={"Authorization": f"Bearer {token_a}"}).get_json()["items"]
+    hist_b = client.get("/history", headers={"Authorization": f"Bearer {token_b}"}).get_json()["items"]
+    assert len(hist_a) == 1
+    assert len(hist_b) == 0
 
-    del_res = client.delete("/history")
+    # Alice deletes her own history
+    del_res = client.delete("/history", headers={"Authorization": f"Bearer {token_a}"})
     assert del_res.status_code == 200
-    assert client.get("/history").get_json()["items"] == []
+    assert client.get("/history", headers={"Authorization": f"Bearer {token_a}"}).get_json()["items"] == []

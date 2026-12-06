@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { ChevronDown, ChevronUp, FlaskConical, Lock, MessageSquarePlus } from "lucide-react";
 
-import { fetchHealth, fetchSamples, streamDiagnosis } from "./api";
+import { fetchHealth, fetchMe, fetchSamples, setStoredToken, streamDiagnosis } from "./api";
+import AuthModal from "./components/AuthModal";
+import EcgPulseMonitor from "./components/EcgPulseMonitor";
 import Header from "./components/Header";
 import HistoryView from "./components/HistoryView";
 import PipelineStepper from "./components/PipelineStepper";
@@ -26,6 +28,9 @@ export default function App() {
   const [backendOnline, setBackendOnline] = useState(false);
   const [samples, setSamples] = useState([]);
   const [selectedSample, setSelectedSample] = useState("");
+
+  const [user, setUser] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [code, setCode] = useState(DEFAULT_CODE);
   const [testCode, setTestCode] = useState(
@@ -53,7 +58,27 @@ export default function App() {
     fetchSamples()
       .then((res) => setSamples(res.samples || []))
       .catch(() => {});
+
+    fetchMe()
+      .then((res) => {
+        if (res.authenticated && res.user) setUser(res.user);
+      })
+      .catch(() => {});
   }, []);
+
+  const handleToggleConfidential = (nextChecked) => {
+    if (!nextChecked && !user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setConfidentialMode(nextChecked);
+  };
+
+  const handleLogout = () => {
+    setStoredToken("");
+    setUser(null);
+    setConfidentialMode(true);
+  };
 
   const handleSelectSample = (sampleId) => {
     setSelectedSample(sampleId);
@@ -78,7 +103,7 @@ export default function App() {
           code,
           test_code: testCode,
           user_hint: userHint,
-          confidential_mode: confidentialMode,
+          confidential_mode: user ? confidentialMode : true,
           redact_secrets: redactSecrets,
           max_attempts: maxAttempts,
         },
@@ -96,7 +121,7 @@ export default function App() {
     } catch (err) {
       setResult({
         status: "error",
-        message: err.message || "Unable to connect to CodeMedicAI backend.",
+        message: err.message || "Unable to connect to CodeMedic AI lab.",
       });
     } finally {
       setLoading(false);
@@ -128,13 +153,27 @@ export default function App() {
         setActiveTab={setActiveTab}
         health={health}
         backendOnline={backendOnline}
+        user={user}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onLogout={handleLogout}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={(u) => {
+          setUser(u);
+          setConfidentialMode(false);
+        }}
       />
 
       {activeTab === "debugger" && (
         <main className="workspace">
+          <EcgPulseMonitor loading={loading} result={result} />
+
           <PrivacyBar
-            confidentialMode={confidentialMode}
-            setConfidentialMode={setConfidentialMode}
+            confidentialMode={user ? confidentialMode : true}
+            onToggleConfidential={handleToggleConfidential}
             redactSecrets={redactSecrets}
             setRedactSecrets={setRedactSecrets}
             maxAttempts={maxAttempts}
@@ -145,6 +184,7 @@ export default function App() {
             onRun={handleDiagnose}
             onReset={handleReset}
             loading={loading}
+            isAuthenticated={Boolean(user)}
           />
 
           <div className="split-grid">
@@ -152,17 +192,15 @@ export default function App() {
               <div className="pane-header">
                 <div className="pane-title">
                   <span className="lang-dot" />
-                  <span>snippet.py</span>
+                  <span>patient_snippet.py</span>
                 </div>
                 <div className="pane-badges">
-                  {confidentialMode && (
+                  {(confidentialMode || !user) && (
                     <span className="micro-badge badge-emerald">
                       <Lock size={11} /> Zero-Retention
                     </span>
                   )}
-                  <span className="micro-badge">
-                    {code.split("\n").length} lines
-                  </span>
+                  <span className="micro-badge">{code.split("\n").length} lines</span>
                 </div>
               </div>
 
@@ -191,7 +229,7 @@ export default function App() {
                   onClick={() => setShowAdvanced(!showAdvanced)}
                 >
                   <span>
-                    <FlaskConical size={14} /> Validation Tests &amp; Repair Guidance (Optional)
+                    <FlaskConical size={14} /> Clinical Assertions &amp; Treatment Guidance (Optional)
                   </span>
                   {showAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </button>
@@ -200,7 +238,7 @@ export default function App() {
                   <div className="drawer-body">
                     <div className="field-group">
                       <label htmlFor="hint-input">
-                        <MessageSquarePlus size={13} /> Repair Constraint / Hint
+                        <MessageSquarePlus size={13} /> Treatment Constraint / Hint
                       </label>
                       <input
                         id="hint-input"
@@ -213,7 +251,7 @@ export default function App() {
 
                     <div className="field-group">
                       <label htmlFor="test-code-area">
-                        <FlaskConical size={13} /> Python Assertions (Must Pass After Repair)
+                        <FlaskConical size={13} /> Python Assertions (Must Pass Recovery Check)
                       </label>
                       <textarea
                         id="test-code-area"
@@ -242,7 +280,11 @@ export default function App() {
       )}
 
       {activeTab === "history" && (
-        <HistoryView onLoadIntoEditor={handleLoadFromHistory} />
+        <HistoryView
+          onLoadIntoEditor={handleLoadFromHistory}
+          user={user}
+          onOpenAuth={() => setAuthModalOpen(true)}
+        />
       )}
 
       {activeTab === "security" && <SecurityView health={health} />}

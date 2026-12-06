@@ -1,59 +1,58 @@
-import { Activity, BarChart3, Lock, ShieldCheck, Terminal } from "lucide-react";
+import { Activity, BarChart3, Lock, LogIn, LogOut, Stethoscope, User } from "lucide-react";
+import BrandLogo from "./BrandLogo";
 
-export default function Header({ activeTab, setActiveTab, health, backendOnline }) {
+export default function Header({
+  activeTab,
+  setActiveTab,
+  health,
+  backendOnline,
+  user,
+  onOpenAuth,
+  onLogout,
+}) {
   const zeroEgress = health?.llm?.zero_egress;
   const sandboxLabel =
-    health?.sandbox_mode === "docker" ? "Docker Sandbox" : "Isolated Sandbox";
+    health?.sandbox_mode === "docker" ? "Docker Quarantine" : "Isolated Sandbox";
 
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <div className="brand">
-          <div className="brand-icon">
-            <ShieldCheck size={20} />
-          </div>
-          <div>
-            <div className="brand-title">
-              CodeMedic<span>AI</span>
-            </div>
-            <div className="brand-sub">Confidential Autonomous Repair</div>
-          </div>
-        </div>
+        <BrandLogo />
 
         <nav className="nav-tabs" aria-label="Primary Navigation">
           <button
             className={`nav-tab ${activeTab === "debugger" ? "active" : ""}`}
             onClick={() => setActiveTab("debugger")}
           >
-            <Terminal size={15} />
-            Debugger
+            <Stethoscope size={15} />
+            Triage Bench
           </button>
           <button
             className={`nav-tab ${activeTab === "history" ? "active" : ""}`}
             onClick={() => setActiveTab("history")}
           >
             <BarChart3 size={15} />
-            History &amp; Metrics
+            Case History &amp; Vitals
           </button>
           <button
             className={`nav-tab ${activeTab === "security" ? "active" : ""}`}
             onClick={() => setActiveTab("security")}
           >
             <Lock size={15} />
-            Security &amp; Privacy
+            Sterile Sandbox
           </button>
         </nav>
       </div>
 
       <div className="topbar-right">
-        <div className={`pill ${backendOnline ? "pill-emerald" : "pill-red"}`}>
+        <div className={`pill ${backendOnline ? "pill-emerald" : "pill-coral"}`}>
           <span className="dot" />
-          {backendOnline ? "API Connected" : "API Offline"}
+          {backendOnline ? "Lab Online" : "Lab Offline"}
         </div>
 
         {health && (
           <>
-            <div className="pill pill-blue" title="Execution isolation mode">
+            <div className="pill pill-navy" title="Execution isolation mode">
               <Activity size={13} />
               {sandboxLabel}
             </div>
@@ -63,10 +62,29 @@ export default function Header({ activeTab, setActiveTab, health, backendOnline 
             >
               <Lock size={13} />
               {zeroEgress
-                ? `Local LLM (${health.llm?.model})`
-                : `${health.llm?.provider} + Redaction`}
+                ? `Local (${health.llm?.model})`
+                : `${health.llm?.provider} + Scrubbed`}
             </div>
           </>
+        )}
+
+        {user ? (
+          <div className="user-chip">
+            <User size={13} />
+            <span>@{user.username}</span>
+            <button
+              className="user-logout-btn"
+              onClick={onLogout}
+              title="Sign out (reverts to Guest Zero-Retention)"
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
+        ) : (
+          <button className="btn-auth" onClick={onOpenAuth} title="Optional: sign in to save private case history">
+            <LogIn size={14} />
+            Sign In
+          </button>
         )}
       </div>
     </header>

@@ -10,7 +10,8 @@ CodeMedicAI is a security-hardened, multi-agent Python debugging and automated c
 
 CodeMedicAI is built so developers can safely inspect and repair proprietary code snippets:
 
-1. **Zero-Retention Confidential Mode (Default ON):** User source code, tracebacks, and repaired patches are processed only in memory and auto-deleted temporary directories—nothing is persisted to SQLite or disk unless explicitly opted out.
+1. **Zero-Retention Guest Mode (Default ON):** Anyone can triage code anonymously with zero login; guest sessions enforce Zero-Retention on the server so source code, tracebacks, and repaired patches are never persisted to SQLite or disk.
+2. **Optional Private Case Vault (`security/auth.py`):** Signed-in engineers (`POST /auth/register`, `POST /auth/login`) can optionally disable Zero-Retention to archive repairs in a strict `user_id`-isolated vault backed by PBKDF2 password hashing and HMAC-signed tokens.
 2. **Local Secret & Credential Scrubber:** Before any prompt is sent to an LLM (or logged when Zero-Retention is off), `security/secret_scrubber.py` detects and masks API keys (OpenAI, GitHub, AWS, Google, Slack, Stripe), JWTs, database URLs, private keys, emails, and credential assignments—restoring them locally only in the final diff returned to the user.
 3. **Pre-Execution AST Security Policy:** `security/ast_scanner.py` inspects both user code and LLM-generated repairs before execution, blocking unsafe modules (`subprocess`, `socket`, `ctypes`, network clients) and reflection escapes (`__subclasses__`, `os.environ`).
 4. **Isolated Sandbox Execution:** `agents/execution_agent.py` executes code in ephemeral `tempfile.TemporaryDirectory()` workspaces with Python isolated mode (`python -I -B`), hard timeouts, output truncation, and stripped environment variables (preventing child code from reading host API keys). Supports optional `SANDBOX_MODE=docker`.
@@ -104,5 +105,6 @@ npm run build
 2. **Backend (Render / Railway / Fly.io / Docker VPS):**
    - Uses the included `Dockerfile` (`gunicorn` on port `5000`, non-root user)
    - Set `LLM_PROVIDER=gemini` (or `groq` / `openai`) and the corresponding API key
+   - Set `AUTH_SECRET_KEY` to a strong random secret for optional Private Case Vault tokens
    - Set `CORS_ORIGINS=https://your-frontend-domain.vercel.app`
    - Set `SANDBOX_MODE=isolated_subprocess` (or `docker` on a Docker-capable host)

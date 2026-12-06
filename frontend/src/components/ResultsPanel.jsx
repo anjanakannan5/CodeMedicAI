@@ -8,9 +8,10 @@ import {
   Download,
   FileCheck2,
   FileDiff,
+  HeartPulse,
   Lock,
   ShieldAlert,
-  Sparkles,
+  Stethoscope,
   Terminal,
 } from "lucide-react";
 
@@ -22,34 +23,33 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
     return (
       <div className="empty-results">
         <div className="empty-icon">
-          <Sparkles size={26} />
+          <HeartPulse size={26} />
         </div>
-        <h3>Ready for Confidential Diagnosis</h3>
+        <h3>Triage Bench Ready for Inspection</h3>
         <p>
-          Paste your Python code on the left or pick a sample bug above. Your snippet is
-          scanned for unsafe operations, secrets are masked before AI calls, and execution
-          runs inside an isolated temporary sandbox.
+          Submit your Python snippet on the left or load a clinical sample case above.
+          CodeMedic AI scans the AST for containment safety, scrubs credentials locally,
+          and runs surgical repair inside an isolated sandbox.
         </p>
         <div className="empty-pills">
           <span>Zero-Retention Default</span>
-          <span>Stripped Environment</span>
-          <span>AST Guardrails</span>
-          <span>Test-Driven Repair</span>
+          <span>Credential Scrubber</span>
+          <span>AST Containment</span>
+          <span>Assertion Verified</span>
         </div>
       </div>
     );
   }
 
-  // Blocked by security policy or API error
   if (result.status === "blocked" || result.status === "error") {
     return (
       <div className="panel-card alert-panel">
         <div className="alert-title">
-          <ShieldAlert size={20} className="text-red" />
+          <ShieldAlert size={20} className="text-coral" />
           <span>
             {result.status === "blocked"
-              ? "Blocked by Sandbox Security Policy"
-              : "Request Error"}
+              ? "Quarantined by Containment Policy"
+              : "Diagnostic Signal Error"}
           </span>
         </div>
         <p className="alert-desc">{result.message}</p>
@@ -64,22 +64,21 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
     );
   }
 
-  // Original code ran cleanly without repair needed
   if (result.status === "success") {
     return (
       <div className="panel-card">
         <div className="result-banner banner-success">
           <CheckCircle2 size={18} />
-          <div>
-            <strong>Program Executed Cleanly</strong>
-            <span>No exceptions or failing assertions ({result.duration_ms} ms)</span>
+          <div className="banner-text">
+            <strong>Patient Healthy — Zero Defects Detected</strong>
+            <span>Executed cleanly with all assertions passing ({result.duration_ms} ms)</span>
           </div>
         </div>
-        <div className="section-block">
-          <div className="section-label">Program Output</div>
+        <div className="section-block padded-block">
+          <div className="section-label">Lab Output</div>
           <pre className="code-output">{result.output || "(no stdout output)"}</pre>
         </div>
-        {renderPrivacySection(result.privacy_report)}
+        <div className="padded-block-bottom">{renderPrivacySection(result.privacy_report)}</div>
       </div>
     );
   }
@@ -107,17 +106,17 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
 
   const exportMarkdownReport = () => {
     const md = [
-      "# CodeMedicAI Repair Audit Report",
+      "# CodeMedic AI — Clinical Pathology & Repair Report",
       "",
-      `- **Status:** ${result.repaired ? "REPAIRED & VALIDATED" : "REPAIR FAILED"}`,
-      `- **Exception:** \`${result.error_type}\` at line \`${result.line_number || "?"}\``,
-      `- **Message:** ${result.error_message}`,
-      `- **Attempts Used:** ${result.attempts_used}`,
-      `- **Diff Similarity:** ${result.similarity}`,
-      `- **Zero-Retention Mode:** ${result.confidential_mode ? "ON" : "OFF"}`,
-      `- **Secrets Redacted:** ${result.privacy_report?.secrets_redacted || 0}`,
+      `- **Condition:** ${result.repaired ? "STABILIZED & VALIDATED" : "UNRESOLVED"}`,
+      `- **Diagnosis:** \`${result.error_type}\` at line \`${result.line_number || "?"}\``,
+      `- **Symptom:** ${result.error_message}`,
+      `- **Surgical Attempts:** ${result.attempts_used}`,
+      `- **Preservation Index:** ${Math.round((result.similarity || 0) * 100)}%`,
+      `- **Zero-Retention Shield:** ${result.confidential_mode ? "ACTIVE" : "OFF (Private Vault)"}`,
+      `- **Credentials Scrubbed:** ${result.privacy_report?.secrets_redacted || 0}`,
       "",
-      "## Root Cause Analysis",
+      "## Pathology Analysis",
       result.root_cause || "N/A",
       "",
       "## Repaired Code",
@@ -125,12 +124,12 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
       repairedCode || "# No repaired code generated",
       "```",
       "",
-      "## Program Output",
+      "## Verified Output",
       "```text",
       result.output || "(none)",
       "```",
     ].join("\n");
-    downloadFile(md, "codemedic_report.md");
+    downloadFile(md, "codemedic_pathology_report.md");
   };
 
   return (
@@ -140,8 +139,8 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
         <div className="banner-text">
           <strong>
             {result.repaired
-              ? `Repaired & Validated in ${result.attempts_used} attempt(s)`
-              : "Automatic Repair Unsuccessful"}
+              ? `Stabilized & Validated in ${result.attempts_used} attempt(s)`
+              : "Surgical Repair Unsuccessful"}
           </strong>
           <span>
             {result.error_type}: {result.error_message}
@@ -150,7 +149,7 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
         </div>
         <div className="banner-badges">
           {result.similarity > 0 && (
-            <span className="mini-badge" title="Preservation similarity ratio">
+            <span className="mini-badge" title="Code preservation similarity">
               {Math.round(result.similarity * 100)}% preserved
             </span>
           )}
@@ -166,22 +165,22 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
               onClick={() => setActiveTab("diff")}
             >
               <FileDiff size={14} />
-              Diff &amp; Fix
+              Surgical Diff
             </button>
           )}
           <button
             className={`sub-tab ${effectiveTab === "root_cause" ? "active" : ""}`}
             onClick={() => setActiveTab("root_cause")}
           >
-            <Sparkles size={14} />
-            Root Cause
+            <Stethoscope size={14} />
+            Pathology Report
           </button>
           <button
             className={`sub-tab ${effectiveTab === "execution" ? "active" : ""}`}
             onClick={() => setActiveTab("execution")}
           >
             <Terminal size={14} />
-            Execution &amp; Attempts
+            Vitals &amp; Attempts
           </button>
           <button
             className={`sub-tab ${effectiveTab === "privacy" ? "active" : ""}`}
@@ -198,9 +197,9 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
         <div className="result-actions">
           {result.repaired && (
             <>
-              <button className="btn-xs" onClick={() => onApplyFix(repairedCode)}>
+              <button className="btn-xs btn-xs-emerald" onClick={() => onApplyFix(repairedCode)}>
                 <FileCheck2 size={13} />
-                Apply to Editor
+                Apply Fix
               </button>
               <button className="btn-xs" onClick={handleCopy}>
                 {copied ? <Check size={13} /> : <Copy size={13} />}
@@ -235,7 +234,7 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
         {effectiveTab === "diff" && result.repaired && (
           <div className="diff-wrapper">
             <DiffEditor
-              height="380px"
+              height="360px"
               language="python"
               theme="vs-dark"
               original={originalCode}
@@ -255,12 +254,12 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
         {effectiveTab === "root_cause" && (
           <div className="section-stack">
             <div className="section-block">
-              <div className="section-label">AI Root Cause Diagnosis</div>
+              <div className="section-label">Pathology &amp; Root Cause Diagnosis</div>
               <div className="prose-box">{result.root_cause || "No explanation available."}</div>
             </div>
             {result.traceback && (
               <div className="section-block">
-                <div className="section-label">Original Traceback</div>
+                <div className="section-label">Original Symptom Traceback</div>
                 <pre className="code-output traceback">{result.traceback}</pre>
               </div>
             )}
@@ -270,19 +269,20 @@ export default function ResultsPanel({ originalCode, result, onApplyFix }) {
         {effectiveTab === "execution" && (
           <div className="section-stack">
             <div className="section-block">
-              <div className="section-label">Validated Program Output</div>
+              <div className="section-label">Post-Repair Verified Output</div>
               <pre className="code-output">
-                {result.output || (result.repaired ? "(clean exit, no stdout)" : result.validation_reason)}
+                {result.output ||
+                  (result.repaired ? "(clean exit, no stdout)" : result.validation_reason)}
               </pre>
             </div>
             {result.attempts_history?.length > 0 && (
               <div className="section-block">
-                <div className="section-label">Repair Loop Telemetry</div>
+                <div className="section-label">Surgical Attempt Log</div>
                 <div className="attempts-list">
                   {result.attempts_history.map((att) => (
                     <div key={att.attempt} className="attempt-row">
-                      <span className={`badge ${att.valid ? "badge-emerald" : "badge-red"}`}>
-                        Attempt #{att.attempt} — {att.valid ? "PASS" : "REJECTED"}
+                      <span className={`badge ${att.valid ? "badge-emerald" : "badge-coral"}`}>
+                        Attempt #{att.attempt} — {att.valid ? "STABILIZED" : "REJECTED"}
                       </span>
                       <span className="attempt-reason">{att.reason}</span>
                       <span className="attempt-meta">{att.duration_ms} ms</span>
@@ -306,13 +306,13 @@ function renderPrivacySection(privacy) {
     <div className="section-stack">
       <div className="privacy-grid">
         <div className="privacy-stat">
-          <span className="stat-k">Zero-Retention Mode</span>
+          <span className="stat-k">Zero-Retention Shield</span>
           <span className={`stat-v ${privacy.zero_retention ? "text-emerald" : "text-amber"}`}>
-            {privacy.zero_retention ? "Active (Nothing Stored)" : "Off (Saved to History)"}
+            {privacy.zero_retention ? "Active (Nothing Stored)" : "Saved to Private Vault"}
           </span>
         </div>
         <div className="privacy-stat">
-          <span className="stat-k">Secrets Scrubbed Before AI</span>
+          <span className="stat-k">Credentials Scrubbed</span>
           <span className="stat-v">{privacy.secrets_redacted}</span>
         </div>
         <div className="privacy-stat">
@@ -327,7 +327,7 @@ function renderPrivacySection(privacy) {
 
       {privacy.findings?.length > 0 && (
         <div className="section-block">
-          <div className="section-label">Redacted Credentials (Restored Locally Only)</div>
+          <div className="section-label">Redacted Secrets (Restored Locally Only)</div>
           <div className="attempts-list">
             {privacy.findings.map((f, idx) => (
               <div key={idx} className="attempt-row">

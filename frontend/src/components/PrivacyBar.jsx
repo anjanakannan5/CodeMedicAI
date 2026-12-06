@@ -1,8 +1,8 @@
-import { EyeOff, FileCode2, KeyRound, Play, RotateCcw } from "lucide-react";
+import { EyeOff, FileCode2, HeartPulse, KeyRound, RotateCcw } from "lucide-react";
 
 export default function PrivacyBar({
   confidentialMode,
-  setConfidentialMode,
+  onToggleConfidential,
   redactSecrets,
   setRedactSecrets,
   maxAttempts,
@@ -13,27 +13,44 @@ export default function PrivacyBar({
   onRun,
   onReset,
   loading,
+  isAuthenticated,
 }) {
   return (
     <div className="control-bar">
       <div className="control-group">
-        <label className="toggle-card" title="When enabled, your code and errors are never saved to disk or database.">
+        <label
+          className="toggle-card"
+          title={
+            isAuthenticated
+              ? "When enabled, your code and errors are never saved to disk or database."
+              : "Guest mode enforces Zero-Retention automatically. Sign in to save private case history."
+          }
+        >
           <input
             type="checkbox"
             checked={confidentialMode}
-            onChange={(e) => setConfidentialMode(e.target.checked)}
+            onChange={(e) => onToggleConfidential(e.target.checked)}
           />
           <span className="toggle-ui" />
           <span className="toggle-text">
             <EyeOff size={14} />
             <span>
               <strong>Zero-Retention</strong>
-              <small>{confidentialMode ? "No DB/disk storage" : "Saving to History"}</small>
+              <small>
+                {confidentialMode
+                  ? isAuthenticated
+                    ? "No storage (ephemeral)"
+                    : "Guest locked ON"
+                  : "Saving to private vault"}
+              </small>
             </span>
           </span>
         </label>
 
-        <label className="toggle-card" title="Masks API keys, tokens, passwords, and DB URLs before sending code to the AI model.">
+        <label
+          className="toggle-card"
+          title="Masks API keys, tokens, passwords, and DB URLs before sending code to the AI model."
+        >
           <input
             type="checkbox"
             checked={redactSecrets}
@@ -54,11 +71,11 @@ export default function PrivacyBar({
         <div className="select-wrap">
           <FileCode2 size={14} />
           <select
-            aria-label="Load sample bug"
+            aria-label="Load clinical sample case"
             value={selectedSample}
             onChange={(e) => onSelectSample(e.target.value)}
           >
-            <option value="">Load Sample Bug...</option>
+            <option value="">Sample Cases...</option>
             {samples.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title}
@@ -67,8 +84,8 @@ export default function PrivacyBar({
           </select>
         </div>
 
-        <div className="select-wrap" title="Maximum autonomous repair iterations">
-          <span className="select-label">Retries:</span>
+        <div className="select-wrap" title="Maximum autonomous surgical repair attempts">
+          <span className="select-label">Attempts:</span>
           <select
             aria-label="Max repair attempts"
             value={maxAttempts}
@@ -80,14 +97,14 @@ export default function PrivacyBar({
           </select>
         </div>
 
-        <button className="btn-secondary" onClick={onReset} disabled={loading} title="Clear output">
+        <button className="btn-secondary" onClick={onReset} disabled={loading} title="Clear diagnosis">
           <RotateCcw size={14} />
-          Reset
+          Clear
         </button>
 
-        <button className="btn-primary" onClick={onRun} disabled={loading}>
-          <Play size={15} />
-          {loading ? "Running Pipeline..." : "Diagnose & Repair"}
+        <button className="btn-coral" onClick={onRun} disabled={loading}>
+          <HeartPulse size={15} />
+          {loading ? "Diagnosing..." : "Run Triage & Repair"}
         </button>
       </div>
     </div>

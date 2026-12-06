@@ -1,9 +1,57 @@
 const API_BASE = (import.meta.env.VITE_API_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
+const TOKEN_KEY = "codemedic_auth_token";
+
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY) || "";
+}
+
+export function setStoredToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+function authHeaders(extra = {}) {
+  const token = getStoredToken();
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : extra;
+}
 
 export async function fetchHealth() {
   const res = await fetch(`${API_BASE}/health`);
   if (!res.ok) throw new Error("Backend unreachable");
   return res.json();
+}
+
+export async function fetchMe() {
+  const res = await fetch(`${API_BASE}/auth/me`, { headers: authHeaders() });
+  if (!res.ok) return { authenticated: false, user: null };
+  return res.json();
+}
+
+export async function loginUser(username, password) {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Sign in failed");
+  setStoredToken(data.token);
+  return data;
+}
+
+export async function registerUser(username, password) {
+  const res = await fetch(`${API_BASE}/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message || "Registration failed");
+  setStoredToken(data.token);
+  return data;
 }
 
 export async function fetchSamples() {
@@ -13,13 +61,18 @@ export async function fetchSamples() {
 }
 
 export async function fetchHistory(limit = 30) {
-  const res = await fetch(`${API_BASE}/history?limit=${limit}`);
+  const res = await fetch(`${API_BASE}/history?limit=${limit}`, {
+    headers: authHeaders(),
+  });
   if (!res.ok) throw new Error("Failed to load history");
   return res.json();
 }
 
 export async function clearHistory() {
-  const res = await fetch(`${API_BASE}/history`, { method: "DELETE" });
+  const res = await fetch(`${API_BASE}/history`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
   if (!res.ok) throw new Error("Failed to clear history");
   return res.json();
 }
@@ -33,13 +86,12 @@ export async function fetchStats() {
 export async function streamDiagnosis(payload, onEvent) {
   const res = await fetch(`${API_BASE}/diagnose/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
 
   const contentType = res.headers.get("content-type") || "";
 
-  // Validation / rate-limit JSON responses
   if (!res.ok || contentType.includes("application/json")) {
     const data = await res.json();
     return { statusCode: res.status, result: data };

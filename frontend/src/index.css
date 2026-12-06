@@ -1,28 +1,37 @@
 :root {
-  --bg-canvas: #080c14;
-  --bg-surface: #0e1525;
-  --bg-elevated: #141d31;
-  --bg-hover: #1a2540;
-  --border-subtle: #1f2b44;
-  --border-strong: #2d3e60;
+  --bg-canvas: #f3f6f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+  --bg-navy: #0b1a28;
+  --bg-navy-elevated: #12263a;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --border-subtle: #dce4ec;
+  --border-strong: #c3d0dc;
 
-  --accent-primary: #38bdf8;
-  --accent-primary-bg: rgba(56, 189, 248, 0.12);
-  --accent-emerald: #10b981;
-  --accent-emerald-bg: rgba(16, 185, 129, 0.12);
-  --accent-amber: #f59e0b;
-  --accent-amber-bg: rgba(245, 158, 11, 0.12);
-  --accent-red: #ef4444;
-  --accent-red-bg: rgba(239, 68, 68, 0.12);
+  --text-primary: #0b1a28;
+  --text-secondary: #47586b;
+  --text-muted: #6c7c8e;
 
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --medic-emerald: #10a362;
+  --medic-emerald-dark: #0b844e;
+  --medic-emerald-bg: #e7f7ef;
+  --medic-emerald-border: rgba(16, 163, 98, 0.28);
+
+  --medic-coral: #f25c3b;
+  --medic-coral-dark: #da4626;
+  --medic-coral-bg: #fff0ec;
+  --medic-coral-border: rgba(242, 92, 59, 0.3);
+
+  --medic-amber: #d97706;
+  --medic-amber-bg: #fef3c7;
+
+  --shadow-card: 0 1px 3px rgba(11, 26, 40, 0.05), 0 6px 18px rgba(11, 26, 40, 0.04);
+  --shadow-modal: 0 20px 50px rgba(11, 26, 40, 0.22);
+
+  --font-sans: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  color-scheme: dark;
+  color-scheme: light;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
@@ -38,10 +47,11 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(56, 189, 248, 0.1), transparent),
-    radial-gradient(ellipse 60% 40% at 85% 0%, rgba(16, 185, 129, 0.06), transparent),
-    var(--bg-canvas);
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, rgba(11, 26, 40, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 26, 40, 0.028) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 #root {
