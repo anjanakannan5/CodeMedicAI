@@ -53,3 +53,23 @@ def test_validator_checks_user_tests():
         test_code="assert avg([10, 20]) == 15\nassert avg([]) == 0",
     )
     assert validation_good["valid"] is True
+
+
+def test_validator_rejects_unrelated_rewrite_on_short_snippet():
+    original = {"full_source_code": "print(a)\n"}
+    unrelated = (
+        "def calculate_average(numbers):\n"
+        "    if not numbers:\n"
+        "        return 0\n"
+        "    return sum(numbers) / len(numbers)\n"
+        "print(calculate_average([]))\n"
+    )
+    exec_report = execution_agent.execute_code_isolated(unrelated)
+    validation = validator_agent.validate_repair(
+        original,
+        exec_report,
+        repaired_code=unrelated,
+        test_code="",
+    )
+    assert validation["valid"] is False
+    assert "drifted" in validation["reason"].lower()

@@ -1,81 +1,39 @@
+EXCEPTION_RULES = {
+    "NameError": "Replace the undefined name with the intended variable, or define it cleanly on a prior line if missing. Keep all original print/return statements.",
+    "IndexError": "Guard list/sequence bounds or handle shorter sequences safely while keeping original behavior.",
+    "KeyError": "Use dict.get() with a sensible default or access the existing key while preserving structure.",
+    "TypeError": "Convert or guard operand types cleanly while preserving the intended operation.",
+    "ValueError": "Validate or replace the invalid input value cleanly while preserving program intent.",
+    "ZeroDivisionError": "Guard against a zero divisor or empty collection cleanly while keeping non-zero behavior intact.",
+    "ModuleNotFoundError": "Fix misspelled standard-library module names or remove unused invalid imports without inventing fake packages.",
+    "ImportError": "Import an existing symbol from the module or fix the misspelled import name.",
+    "AttributeError": "Use the valid method/attribute for the object's type without deleting the intended call.",
+    "SyntaxError": "Fix only the Python syntax error while keeping the exact same logic.",
+}
+
+
 def create_repair_prompt(analysis, user_hint: str = "", test_code: str = ""):
     print("→ Generating repair...")
-    hint_section = (
-        f"\nUser Requirement / Hint:\n{user_hint.strip()}\n"
-        if user_hint and user_hint.strip()
-        else ""
+    exc_type = analysis.get("exception_type", "")
+    specific_rule = EXCEPTION_RULES.get(
+        exc_type,
+        "Fix the root exception minimally while preserving the exact program intent.",
     )
-    test_section = (
-        f"\nValidation Tests that the repaired code MUST pass:\n{test_code.strip()}\n"
-        if test_code and test_code.strip()
-        else ""
-    )
+    hint_section = f"\nUser Requirement: {user_hint.strip()}" if user_hint and user_hint.strip() else ""
+    test_section = f"\nMust Pass Tests:\n{test_code.strip()}" if test_code and test_code.strip() else ""
 
-    return f"""
-You are an expert Python code repair engine.
+    return f"""Fix the bug in this Python code. Output ONLY valid Python code with NO markdown fences, NO comments, and NO explanations.
 
-Your task is to repair the following Python program.
-
-Original Python program:
-
+Original code:
 {analysis["full_source_code"]}
 
-The program produced:
+Error: {exc_type}: {analysis["error_message"]} (line {analysis.get("line_number")})
+Guideline: {specific_rule}{hint_section}{test_section}
 
-Exception Type:
-{analysis["exception_type"]}
+Strict rules:
+- Preserve the user's exact intent, variable names, and structure.
+- Make the smallest possible edit to fix the error; never rewrite into an unrelated program.
+- Preserve any __REDACTED_...__ placeholders untouched.
+- Never use unsafe modules (subprocess, socket, os.system, eval, exec, open).
 
-Error Message:
-{analysis["error_message"]}
-
-Traceback:
-{analysis["traceback"]}
-{hint_section}{test_section}
-Instructions:
-
-1. Return the COMPLETE corrected Python program.
-2. Preserve the original program structure, variable names, and logic as much as possible.
-3. Fix ONLY the bug that caused the exception (and satisfy any Validation Tests / User Requirement if provided).
-4. Produce VALID Python syntax only.
-5. Never generate JavaScript, JSON, or any other language.
-6. Never use markdown or ```python code fences.
-7. Never explain your answer or add prose outside Python code.
-8. If the code contains placeholders like __REDACTED_...__, preserve those exact placeholder strings untouched.
-9. Do not invent external modules or unsafe system/file/network calls.
-10. The repaired program must execute cleanly without raising unhandled exceptions.
-
-Repair Guidelines:
-
-For NameError:
-- If an undefined variable is clearly a typo, replace it with the intended variable.
-- If the intended variable cannot be inferred, define it safely when obvious.
-
-For IndexError:
-- Guard bounds or use a valid index while preserving intended output.
-
-For KeyError:
-- Access an existing key when obvious, or use dict.get() with an appropriate default.
-
-For TypeError:
-- Preserve the original operation and convert operands cleanly where appropriate.
-
-For ValueError:
-- Replace or validate invalid values while preserving the original intent.
-
-For ZeroDivisionError:
-- Guard against zero denominator (e.g., empty collection or 0 divisor) cleanly without breaking non-zero cases.
-
-For ModuleNotFoundError:
-- Replace clearly misspelled standard-library modules or remove unused invalid imports without inventing fake packages.
-
-For ImportError:
-- Import an existing function or object from the same module.
-
-For AttributeError:
-- Use an object or method that matches the intended operation cleanly.
-
-For SyntaxError:
-- Fix only the syntax error while preserving program logic.
-
-Output ONLY the corrected Python source code.
-"""
+Output ONLY the fixed Python code:"""

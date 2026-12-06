@@ -52,6 +52,19 @@ def repair_code_isolated(
             test_code=test_code,
         )
         repaired_code = llm_client.ask_llm(repair_prompt, mode="code")
+        if on_event:
+            on_event({
+                "stage": "repair",
+                "status": "done",
+                "attempt": attempt,
+                "message": f"Candidate patch {attempt}/{max_attempts} generated.",
+            })
+            on_event({
+                "stage": "validation",
+                "status": "running",
+                "attempt": attempt,
+                "message": f"Validating patch {attempt}/{max_attempts} in sandbox...",
+            })
 
         # Security check on LLM-generated code before executing it
         safety = scan_code_safety(repaired_code)
@@ -135,6 +148,15 @@ def repair_code_isolated(
                 "traceback": validation.get("test_stderr") or validation["reason"],
             }
 
+    final_reason = attempts_history[-1]["reason"] if attempts_history else "Max attempts reached."
+    if on_event:
+        on_event({
+            "stage": "validation",
+            "status": "failed",
+            "attempt": max_attempts,
+            "message": final_reason,
+        })
+
     return {
         "repaired": False,
         "repaired_code": "",
@@ -143,7 +165,7 @@ def repair_code_isolated(
         "attempts_history": attempts_history,
         "similarity": 0.0,
         "diff": "",
-        "validation_reason": attempts_history[-1]["reason"] if attempts_history else "Max attempts reached.",
+        "validation_reason": final_reason,
     }
 
 

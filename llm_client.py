@@ -63,12 +63,15 @@ def ask_llm(prompt: str, mode: str = "code") -> str:
     return clean_llm_response(raw)
 
 
-def _call_ollama(prompt: str, model: str) -> str:
+def _call_ollama(prompt: str, model: str, max_tokens: int = 320) -> str:
     base_url = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    options = {"temperature": 0.1, "num_predict": max_tokens}
     if ollama is not None and base_url == "http://127.0.0.1:11434":
         response = ollama.chat(
             model=model,
             messages=[{"role": "user", "content": prompt}],
+            options=options,
+            keep_alive="10m",
         )
         return response["message"]["content"]
 
@@ -78,6 +81,8 @@ def _call_ollama(prompt: str, model: str) -> str:
             json={
                 "model": model,
                 "messages": [{"role": "user", "content": prompt}],
+                "options": options,
+                "keep_alive": "10m",
                 "stream": False,
             },
         )

@@ -300,6 +300,15 @@ def _run_diagnosis_pipeline(
         "snippet.py",
         code_override=code,
     )
+    _emit({
+        "stage": "execution",
+        "status": "done",
+        "message": (
+            f"Executed cleanly in {analysis.get('duration_ms', 0)} ms."
+            if analysis["status"] == "success"
+            else f"Captured {analysis.get('exception_type')} in {analysis.get('duration_ms', 0)} ms."
+        ),
+    })
 
     # Even if main execution passed, check user-supplied tests if provided
     test_failure = None
@@ -357,39 +366,56 @@ def _run_diagnosis_pipeline(
     # Prepare sanitized analysis so secrets never reach the LLM or DB
     llm_analysis = _sanitize_analysis_for_llm(effective_analysis, secrets_map)
 
-    # 4. Root Cause Explanation
-    _emit({
-        "stage": "root_cause",
-        "status": "running",
-        "message": "Generating root cause diagnosis...",
-    })
-    root_cause = ""
-    try:
-        rc_prompt = root_cause_agent.create_prompt(llm_analysis, user_hint=user_hint)
-        root_cause = llm_client.ask_llm(rc_prompt, mode="text")
+    # 4 & 5. Root Cause Explanation + Iterative Repair Loop
+    # Cloud LLM providers handle concurrent requests smoothly; local Ollama runs best sequentially.
+    use_parallel = llm_client.get_llm_status().get("provider") != "ollama"
+
+    def _run_root_cause() -> str:
         _emit({
             "stage": "root_cause",
-            "status": "done",
-            "message": "Root cause analysis generated.",
+            "status": "running",
+            "message": "Generating root cause diagnosis...",
         })
-    except Exception as exc:
-        root_cause = f"LLM analysis failed: {exc}"
-        _emit({
-            "stage": "root_cause",
-            "status": "failed",
-            "message": root_cause,
-        })
+        try:
+            rc_prompt = root_cause_agent.create_prompt(llm_analysis, user_hint=user_hint)
+            text = llm_client.ask_llm(rc_prompt, mode="text")
+            _emit({
+                "stage": "root_cause",
+                "status": "done",
+                "message": "Root cause analysis generated.",
+            })
+            return text
+        except Exception as exc:
+            msg = f"LLM analysis failed: {exc}"
+            _emit({
+                "stage": "root_cause",
+                "status": "failed",
+                "message": msg,
+            })
+            return msg
 
-    llm_analysis["root_cause_analysis"] = root_cause
+    def _run_repair() -> Dict:
+        return repair_loop_agent.repair_code_isolated(
+            llm_analysis,
+            max_attempts=max_attempts,
+            user_hint=user_hint,
+            test_code=test_code,
+            on_event=_emit,
+        )
 
-    # 5. Iterative Repair & Validation Loop
-    repair_result = repair_loop_agent.repair_code_isolated(
-        llm_analysis,
-        max_attempts=max_attempts,
-        user_hint=user_hint,
-        test_code=test_code,
-        on_event=_emit,
-    )
+    if use_parallel:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            rc_future = pool.submit(_run_root_cause)
+            repair_future = pool.submit(_run_repair)
+            root_cause = rc_future.result()
+            repair_result = repair_future.result()
+        llm_analysis["root_cause_analysis"] = root_cause
+    else:
+        root_cause = _run_root_cause()
+        llm_analysis["root_cause_analysis"] = root_cause
+        repair_result = _run_repair()
 
     repaired_code = repair_result.get("repaired_code", "")
     final_output = repair_result.get("output", "")

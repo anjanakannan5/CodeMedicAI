@@ -37,11 +37,9 @@ export default function App() {
   const [user, setUser] = useState(null);
 
   const [code, setCode] = useState(DEFAULT_CODE);
-  const [testCode, setTestCode] = useState(
-    "assert calculate_average([10, 20, 30]) == 20\nassert calculate_average([]) == 0"
-  );
-  const [userHint, setUserHint] = useState("Return 0 when the list is empty.");
-  const [showAdvanced, setShowAdvanced] = useState(true);
+  const [testCode, setTestCode] = useState("");
+  const [userHint, setUserHint] = useState("");
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [confidentialMode, setConfidentialMode] = useState(true);
   const [redactSecrets, setRedactSecrets] = useState(true);
@@ -100,8 +98,28 @@ export default function App() {
     setConfidentialMode(true);
   };
 
+  const handleCodeChange = (val) => {
+    const nextCode = val ?? "";
+    setCode(nextCode);
+
+    // Clear sample-attached tests/hints if user clears or replaces the sample code
+    if (selectedSample) {
+      const sample = samples.find((s) => s.id === selectedSample);
+      if (sample && nextCode.trim() !== (sample.code || "").trim()) {
+        setSelectedSample("");
+        if (testCode === (sample.test_code || "")) setTestCode("");
+        if (userHint === (sample.hint || "")) setUserHint("");
+      }
+    }
+  };
+
   const handleSelectSample = (sampleId) => {
     setSelectedSample(sampleId);
+    if (!sampleId) {
+      setTestCode("");
+      setUserHint("");
+      return;
+    }
     const found = samples.find((s) => s.id === sampleId);
     if (!found) return;
     setCode(found.code || "");
@@ -257,7 +275,7 @@ export default function App() {
                   defaultLanguage="python"
                   theme={theme === "dark" ? "vs-dark" : "vs"}
                   value={code}
-                  onChange={(val) => setCode(val ?? "")}
+                  onChange={handleCodeChange}
                   options={{
                     minimap: { enabled: false },
                     fontSize: 13.5,
@@ -277,6 +295,9 @@ export default function App() {
                 >
                   <span>
                     <FlaskConical size={14} /> Validation Tests &amp; Repair Hint (Optional)
+                    {(testCode.trim() || userHint.trim()) && (
+                      <span className="micro-badge badge-emerald">Active</span>
+                    )}
                   </span>
                   {showAdvanced ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </button>
@@ -284,9 +305,23 @@ export default function App() {
                 {showAdvanced && (
                   <div className="drawer-body">
                     <div className="field-group">
-                      <label htmlFor="hint-input">
-                        <MessageSquarePlus size={13} /> Repair Constraint / Hint
-                      </label>
+                      <div className="field-label-row">
+                        <label htmlFor="hint-input">
+                          <MessageSquarePlus size={13} /> Repair Constraint / Hint
+                        </label>
+                        {(testCode.trim() || userHint.trim()) && (
+                          <button
+                            type="button"
+                            className="btn-xs"
+                            onClick={() => {
+                              setTestCode("");
+                              setUserHint("");
+                            }}
+                          >
+                            Clear tests &amp; hint
+                          </button>
+                        )}
+                      </div>
                       <input
                         id="hint-input"
                         type="text"

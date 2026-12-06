@@ -920,6 +920,13 @@
   gap: 5px;
 }
 
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .field-group label {
   display: inline-flex;
   align-items: center;

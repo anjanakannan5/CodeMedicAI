@@ -41,7 +41,7 @@ def validate_repair(
             "similarity": 0.0,
         }
 
-    # 2. Syntax & non-triviality check if repaired_code was supplied
+    # 2. Syntax & intent-preservation check
     original_code = original_analysis.get("full_source_code", "")
     similarity = compute_similarity(original_code, repaired_code) if repaired_code else 1.0
 
@@ -55,23 +55,24 @@ def validate_repair(
                 "similarity": similarity,
             }
 
-        # Reject empty or stubbed-out deletions on multi-line programs
         orig_lines = [ln for ln in original_code.splitlines() if ln.strip()]
         rep_lines = [ln for ln in repaired_code.splitlines() if ln.strip()]
-        if len(orig_lines) >= 4 and len(rep_lines) == 0:
+        if len(orig_lines) >= 1 and len(rep_lines) == 0:
             return {
                 "valid": False,
                 "reason": "Repaired code is empty.",
                 "similarity": similarity,
             }
-        if len(orig_lines) >= 5 and similarity < 0.2:
+        # Reject unrelated rewrites even on short snippets when no explicit test suite dictates new functions
+        min_similarity = 0.18 if test_code.strip() else 0.25
+        if similarity < min_similarity:
             return {
                 "valid": False,
-                "reason": f"Repair altered too much of the original program (similarity {similarity}).",
+                "reason": f"Repair drifted too far from original code intent (similarity {similarity}).",
                 "similarity": similarity,
             }
 
-    # 3. Require stdout only when original program had print() calls and no test_code is used
+    # 3. Require stdout when original program had print() calls and no test_code is used
     has_print = "print(" in original_code
     if not test_code.strip() and has_print and output == "":
         return {
